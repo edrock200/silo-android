@@ -433,6 +433,7 @@ fun SeriesDetailContent(
                         resumes = onPlayFromBeginning != null,
                     ),
                     onPlay = onPlayClick,
+                    onPlayTrailer = rememberHeroTrailerAction(detail, onPlayExtra),
                     onPlayFromBeginning = onPlayFromBeginning,
                     resumeStoppedAtLabel = resumeStoppedAtLabel,
                     primaryProgress = primaryProgress,
