@@ -2415,7 +2415,13 @@ fun TvPlayerScreen(
     val controlsCoverCues = state.showControls && !state.hudOpen && !state.showNextUp
     val cueReachPx = if (controlsCoverCues) with(subtitleDensity) { 216.dp.roundToPx() } else 0
     val latestCueReachPx by rememberUpdatedState(cueReachPx)
-    val hideCues = state.hudOpen || showQuickSubtitlePicker
+    // Fork: a running AI translation's streamed lines, for this session only.
+    val liveSubtitleTrack = viewModel.liveSubtitle.collectAsState().value
+        ?.takeIf { it.sessionId == state.sessionId }
+    val liveSubtitleActive = liveSubtitleTrack != null
+    // While live AI lines are drawn, hide Media3's own cues too so only one
+    // set shows; the finished track takes over once it is selected.
+    val hideCues = state.hudOpen || showQuickSubtitlePicker || liveSubtitleActive
     LaunchedEffect(playerViewRef, cueReachPx, hideCues) {
         val subtitleView = playerViewRef?.subtitleView ?: return@LaunchedEffect
         subtitleView.visibility = if (hideCues) android.view.View.INVISIBLE else android.view.View.VISIBLE
@@ -2625,6 +2631,17 @@ fun TvPlayerScreen(
                             },
                         )
                     }
+                }
+
+                if (!isInPictureInPictureMode && liveSubtitleTrack != null) {
+                    TvLiveSubtitleOverlay(
+                        track = liveSubtitleTrack,
+                        positionSourceSeconds = {
+                            viewModel.liveSubtitleSourceSeconds(mediaController?.currentPosition ?: 0L)
+                        },
+                        bottomLiftPx = cueReachPx,
+                        hidden = state.hudOpen,
+                    )
                 }
 
                 // The first load shows only the spinner; the controls arrive
