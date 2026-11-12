@@ -2418,10 +2418,12 @@ fun TvPlayerScreen(
     // Fork: a running AI translation's streamed lines, for this session only.
     val liveSubtitleTrack = viewModel.liveSubtitle.collectAsState().value
         ?.takeIf { it.sessionId == state.sessionId }
-    val liveSubtitleActive = liveSubtitleTrack != null
+    // Set by the overlay while its lines own the subtitle slot; false before
+    // the first line, where the job has not reached, and in PiP.
+    var liveSubtitleCovering by remember { mutableStateOf(false) }
     // While live AI lines are drawn, hide Media3's own cues too so only one
     // set shows; the finished track takes over once it is selected.
-    val hideCues = state.hudOpen || showQuickSubtitlePicker || liveSubtitleActive
+    val hideCues = state.hudOpen || showQuickSubtitlePicker || liveSubtitleCovering
     LaunchedEffect(playerViewRef, cueReachPx, hideCues) {
         val subtitleView = playerViewRef?.subtitleView ?: return@LaunchedEffect
         subtitleView.visibility = if (hideCues) android.view.View.INVISIBLE else android.view.View.VISIBLE
@@ -2642,6 +2644,8 @@ fun TvPlayerScreen(
                         bottomLiftPx = cueReachPx,
                         hidden = state.hudOpen,
                         style = org.siloserver.silo.common.player.LiveSubtitleOverlayStyle.Tv,
+                        appearance = subtitleAppearance,
+                        onCoveringChanged = { liveSubtitleCovering = it },
                     )
                 }
 
