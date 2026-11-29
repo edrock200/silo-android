@@ -6,6 +6,19 @@ button, live AI subtitles, and an admin console. Fork builds use the upstream pu
 APKs are on the
 [`apk-builds`](https://github.com/edrock200/silo-android/tree/apk-builds) branch.
 
+## 1.2.0-hevc (build 60) — 2026-11-29
+
+No new upstream Android changes. Signed with the same key as build 46. The
+admin spec was refreshed from silo-server `fb6718e4`.
+
+### Admin console (from the new spec)
+
+- Collections: a new page lists the lists of the MDBList account behind the
+  server's MDBList key, private lists included, so they can be synced as
+  server collections.
+- Direct connections: a new page shows which devices have a direct path to
+  the server right now, with their addresses and ports.
+
 ## 1.2.0-hevc (build 59) — 2026-11-27
 
 No new upstream Android changes. Signed with the same key as build 46. The
