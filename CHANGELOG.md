@@ -6,6 +6,21 @@ button, live AI subtitles, and an admin console. Fork builds use the upstream pu
 APKs are on the
 [`apk-builds`](https://github.com/edrock200/silo-android/tree/apk-builds) branch.
 
+## 1.2.0-hevc (build 61) — 2026-11-29
+
+Based on upstream `main` at `cb588a39f` (public version 1.2.0, tester build
+`v1.2.0-beta.32`). Fork changes are carried over. Signed with the same key as
+build 46. The admin spec is unchanged.
+
+### Upstream changes since the previous build
+
+- fix(tv): return to the last focused hero action when moving up (#1099)
+
+### Fork changes
+
+- TV: the Trailer button takes part in that: moving up to the top row of a
+  detail page returns to Trailer if you were on it last.
+
 ## 1.2.0-hevc (build 60) — 2026-11-29
 
 No new upstream Android changes. Signed with the same key as build 46. The
