@@ -1898,9 +1898,12 @@ private class TvHeroActionFocus(val play: FocusRequester) {
     val subtitles = FocusRequester()
     val watchlist = FocusRequester()
     val more = FocusRequester()
+    // Fork: the hero Trailer button.
+    val trailer = FocusRequester()
     var last by mutableStateOf(play)
     var startOverShown by mutableStateOf(false)
     var editionShown by mutableStateOf(false)
+    var trailerShown by mutableStateOf(false)
 
     /**
      * Where focus returns: [last], unless that control is hidden right now.
@@ -1913,6 +1916,7 @@ private class TvHeroActionFocus(val play: FocusRequester) {
         get() = when {
             last === startOver && !startOverShown -> play
             last === edition && !editionShown -> version
+            last === trailer && !trailerShown -> play
             else -> last
         }
 
@@ -2111,7 +2115,10 @@ private fun HeroActionRow(
     // already moved into the seasons/episodes rails.
 
     // Start Over shows only while the item is in progress.
-    SideEffect { focus.startOverShown = hasResume }
+    SideEffect {
+        focus.startOverShown = hasResume
+        focus.trailerShown = onPlayTrailer != null
+    }
 
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         // Action row — approved tvOS `HStack(spacing: 18)` mapped through the
@@ -2215,6 +2222,8 @@ private fun HeroActionRow(
                         titleOnFocus = stringResource(CommonR.string.catalog_extra_trailer),
                         isActive = false,
                         onClick = onPlayTrailer,
+                        modifier = Modifier.rememberHeroAction(focus, focus.trailer),
+                        focusRequester = focus.trailer,
                     )
                 }
 
