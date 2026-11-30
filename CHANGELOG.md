@@ -6,6 +6,22 @@ button, live AI subtitles, and an admin console. Fork builds use the upstream pu
 APKs are on the
 [`apk-builds`](https://github.com/edrock200/silo-android/tree/apk-builds) branch.
 
+## 1.2.0-hevc (build 62) — 2026-11-30
+
+No new upstream Android changes. Signed with the same key as build 46. The
+admin spec was refreshed from silo-server `bc17dc05`.
+
+### Admin console (from the new spec)
+
+- New Activity › Reported issues: see the problems users report about a
+  title (with the playback details they sent), reply to reporters, resolve,
+  dismiss or reopen an issue, and forward it to an outside tracker.
+- New Issue trackers and Issue reporting pages: connect a tracker, test the
+  connection, and turn issue reporting on or off for the server.
+- Items: read and change a series' episode order, and its custom season
+  arrangement (season poster uploads stay in the web admin).
+- Libraries show and accept an episode order provider.
+
 ## 1.2.0-hevc (build 61) — 2026-11-29
 
 Based on upstream `main` at `cb588a39f` (public version 1.2.0, tester build
