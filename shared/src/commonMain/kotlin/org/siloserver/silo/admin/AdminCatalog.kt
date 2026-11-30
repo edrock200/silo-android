@@ -206,11 +206,15 @@ class AdminCatalog(val spec: AdminSpec) {
             "literary-works" to "Book works",
             "unmatched" to "Unmatched items",
             "sign-in" to "Sign-in",
+            "issues" to "Reported issues",
+            "issue-trackers" to "Issue trackers",
+            "issue-settings" to "Issue reporting",
         )
 
         private val ACTIVITY = setOf(
             "dashboard", "stats", "sessions", "node-sessions", "requests", "request-counts", "tasks", "jobs",
             "logs", "server", "system", "playback-history", "insights", "stream-telemetry", "downloads",
+            "issues", "issue-trackers", "issue-settings",
         )
         private val PEOPLE = setOf(
             "users", "invitations", "invite-codes", "access-groups", "policy", "devices", "api-keys",
