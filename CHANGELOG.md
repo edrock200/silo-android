@@ -6,6 +6,23 @@ button, live AI subtitles, and an admin console. Fork builds use the upstream pu
 APKs are on the
 [`apk-builds`](https://github.com/edrock200/silo-android/tree/apk-builds) branch.
 
+## 1.2.0-hevc (build 64) — 2026-12-01
+
+Based on upstream `main` at `be26d2e2e` (public version 1.2.0, tester build
+`v1.2.0-beta.33`). Fork changes are carried over. Signed with the same key as
+build 46. The admin spec is unchanged.
+
+### Upstream changes since the previous build
+
+- fix(home): show the series name on episode poster cards (#1055)
+- feat(player): time the recap and credits skip pills like Skip Intro (#1045)
+- fix(player): avoid video reloads during subtitle switches and sync adjustments (#1111)
+- fix(libass): release AssHandler native resources and harden MKV font extraction (#1112)
+- fix(playback): fix session renewal, replan cancellation, exit journaling, and mount attribution (#1113)
+- fix(playback): stop spurious output_route_changed replans and remounts (#1109)
+- fix(player): retry mid-body TLS/HTTP2 reload drops and preserve offline state on reset (#1108)
+- fix(playback): harden DV7 stall recovery, supplemental framing, and per-mount video state (#1110)
+
 ## 1.2.0-hevc (build 63) — 2026-12-01
 
 Based on upstream `main` at `1c287a679` (public version 1.2.0, tester build
