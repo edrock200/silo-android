@@ -6,6 +6,23 @@ button, live AI subtitles, and an admin console. Fork builds use the upstream pu
 APKs are on the
 [`apk-builds`](https://github.com/edrock200/silo-android/tree/apk-builds) branch.
 
+## 1.2.0-hevc (build 65) — 2026-12-01 (afternoon)
+
+Based on upstream `main` at `cf81afafd` (public version 1.2.0, tester build
+`v1.2.0-beta.33`). Fork changes are carried over. Signed with the same key as
+build 46. The admin spec is unchanged.
+
+### Upstream changes since the previous build
+
+- perf(library): smooth fast scrolling in the Library Browse grid (#1115)
+- fix(tv): keep ASS subtitles readable while the player controls are up (#1116)
+
+### Fork changes
+
+- TV: live AI subtitles merged with upstream's new subtitle handling: player
+  subtitles hide while the options panel, the quick subtitle picker, or live
+  AI lines are on screen.
+
 ## 1.2.0-hevc (build 64) — 2026-12-01
 
 Based on upstream `main` at `be26d2e2e` (public version 1.2.0, tester build
