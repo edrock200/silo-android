@@ -6,6 +6,23 @@ button, live AI subtitles, and an admin console. Fork builds use the upstream pu
 APKs are on the
 [`apk-builds`](https://github.com/edrock200/silo-android/tree/apk-builds) branch.
 
+## 1.2.0-hevc (build 66) — 2026-12-02
+
+Based on upstream `main` at `9a443da16` (public version 1.2.0, tester build
+`v1.2.0-beta.33`). Fork changes are carried over. Signed with the same key as
+build 46. The admin spec was refreshed from silo-server `c7392418`.
+
+### Upstream changes since the previous build
+
+- fix(player): apply playback speed when audio is passthrough or tunneled (#1119)
+
+### Admin console (from the new spec)
+
+- New Media › Metadata curation page: lists the movies and series in your
+  libraries with their metadata locks and missing artwork, filterable by
+  library, type and search.
+- Image uploads accept episode stills.
+
 ## 1.2.0-hevc (build 65) — 2026-12-01 (afternoon)
 
 Based on upstream `main` at `cf81afafd` (public version 1.2.0, tester build
