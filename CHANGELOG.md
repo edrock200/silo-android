@@ -6,6 +6,16 @@ button, live AI subtitles, and an admin console. Fork builds use the upstream pu
 APKs are on the
 [`apk-builds`](https://github.com/edrock200/silo-android/tree/apk-builds) branch.
 
+## 1.2.0-hevc (build 68) — 2026-12-03 (afternoon)
+
+Based on upstream `main` at `b15d2be29` (public version 1.2.0, tester build
+`v1.2.0-beta.33`). Fork changes are carried over. Signed with the same key as
+build 46. The admin spec is unchanged.
+
+### Upstream changes since the previous build
+
+- fix(player): draw Arabic subtitle text in a face that follows Font family (#1129)
+
 ## 1.2.0-hevc (build 67) — 2026-12-03
 
 Based on upstream `main` at `801955b20` (public version 1.2.0, tester build
