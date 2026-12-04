@@ -6,6 +6,20 @@ button, live AI subtitles, and an admin console. Fork builds use the upstream pu
 APKs are on the
 [`apk-builds`](https://github.com/edrock200/silo-android/tree/apk-builds) branch.
 
+## 1.2.0-hevc (build 69) — 2026-12-04
+
+No new upstream Android changes. Signed with the same key as build 46. The
+admin spec was refreshed from silo-server `a55887d3`.
+
+### Admin console (from the new spec)
+
+- Plugins: a sign-in plugin can now map the groups people have at the
+  sign-in provider to Silo access groups. New pages show and change the
+  mapping, list the accounts it affects, and adopt existing accounts into it.
+- Users: each user has an access-group management page showing which access
+  group the provider's groups would give them, with an option to pin their
+  current group so the mapping leaves it alone.
+
 ## 1.2.0-hevc (build 68) — 2026-12-03 (afternoon)
 
 Based on upstream `main` at `b15d2be29` (public version 1.2.0, tester build
