@@ -6,6 +6,19 @@ button, live AI subtitles, and an admin console. Fork builds use the upstream pu
 APKs are on the
 [`apk-builds`](https://github.com/edrock200/silo-android/tree/apk-builds) branch.
 
+## 1.2.0-hevc (build 71) — 2026-12-05
+
+No new upstream Android changes. Signed with the same key as build 46. The
+admin spec was refreshed from silo-server `cdf344f9`.
+
+### Admin console (from the new spec)
+
+- New Playback Insights › AI usage page: how many AI tokens (and seconds of
+  audio) each AI feature and model used, over a chosen date range.
+- Issue trackers: new options to send comments to the tracker and to show
+  the tracker's messages, and each report shows whether it reached the
+  tracker.
+
 ## 1.2.0-hevc (build 70) — 2026-12-04 (afternoon)
 
 Based on upstream `main` at `ecd342310` (public version 1.2.0, tester build
