@@ -6,6 +6,24 @@ button, live AI subtitles, and an admin console. Fork builds use the upstream pu
 APKs are on the
 [`apk-builds`](https://github.com/edrock200/silo-android/tree/apk-builds) branch.
 
+## 1.2.0-hevc (build 72) — 2026-12-06
+
+Based on upstream `main` at `ad1e17c33` (public version 1.2.0, tester build
+`v1.2.0-beta.33`). Fork changes are carried over. Signed with the same key as
+build 46. The admin spec was refreshed from silo-server `580cc900`.
+
+### Upstream changes since the previous build
+
+- feat(detail): show a multi-episode file as one episode (#1098)
+
+### Admin console (from the new spec)
+
+- Users: administrators can now manage another account's profiles: their
+  collections (including MDBList and TMDB imports), the titles and
+  collections a profile is allowed, the profile's catalog and libraries,
+  Home dismissals, navigation shortcuts, and the account's settings and
+  plugin settings, including the effective value of each setting.
+
 ## 1.2.0-hevc (build 71) — 2026-12-05
 
 No new upstream Android changes. Signed with the same key as build 46. The
