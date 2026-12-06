@@ -6,6 +6,24 @@ button, live AI subtitles, and an admin console. Fork builds use the upstream pu
 APKs are on the
 [`apk-builds`](https://github.com/edrock200/silo-android/tree/apk-builds) branch.
 
+## 1.2.0-hevc (build 73) — 2026-12-06
+
+Based on upstream `main` at `c568e0df7` (public version 1.2.0, tester build
+`v1.2.0-beta.33`). Fork changes are carried over; the HEVC Level Override
+still applies on every capability read, so upstream's new probe warm-up and
+settings cache leave it working. Signed with the same key as build 46. The
+admin spec was refreshed from silo-server `835131fe`.
+
+### Upstream changes since the previous build
+
+- perf(player): warm startup probes, cache capabilities and settings, and cut first-frame buffer (#1135)
+
+### Admin console (from the new spec)
+
+- Reported issues show the title's poster, its media files (codecs,
+  container, edition), folder paths and provider IDs, and the latest
+  description.
+
 ## 1.2.0-hevc (build 72) — 2026-12-06
 
 Based on upstream `main` at `ad1e17c33` (public version 1.2.0, tester build
