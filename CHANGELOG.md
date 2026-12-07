@@ -6,6 +6,17 @@ button, live AI subtitles, and an admin console. Fork builds use the upstream pu
 APKs are on the
 [`apk-builds`](https://github.com/edrock200/silo-android/tree/apk-builds) branch.
 
+## 1.2.0-hevc (build 74) — 2026-12-07
+
+No new upstream Android changes. Signed with the same key as build 46. The
+admin spec was refreshed from silo-server `6df59a66`.
+
+### Admin console (from the new spec)
+
+- Direct connections: the devices list can be searched and paged, shows the
+  total and whether the direct connection engine is running, and the status
+  page lists the addresses the server offers for direct connections.
+
 ## 1.2.0-hevc (build 73) — 2026-12-06
 
 Based on upstream `main` at `c568e0df7` (public version 1.2.0, tester build
