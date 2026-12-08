@@ -35,7 +35,9 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import org.siloserver.silo.common.R
 import org.siloserver.silo.model.settings.SubtitleAppearance
+import org.siloserver.silo.common.ui.withSubtitleBrightness
 import org.siloserver.silo.model.settings.SubtitleBackgroundStylePreset
+import org.siloserver.silo.model.settings.SubtitleBrightness
 import org.siloserver.silo.model.settings.SubtitleFontSizePreset
 import org.siloserver.silo.model.settings.SubtitlePositionPreset
 import org.siloserver.silo.model.settings.pointSize
@@ -85,6 +87,8 @@ fun LiveSubtitleOverlay(
     style: LiveSubtitleOverlayStyle,
     appearance: SubtitleAppearance,
     onCoveringChanged: (Boolean) -> Unit,
+    /** The player's effective subtitle brightness for this video's dynamic range. */
+    brightnessPercent: Int = SubtitleBrightness.MAX,
 ) {
     val latestTrack by rememberUpdatedState(track)
     val latestPosition by rememberUpdatedState(positionSourceSeconds)
@@ -143,7 +147,7 @@ fun LiveSubtitleOverlay(
         }
         return
     }
-    val look = remember(appearance) { liveSubtitleLook(appearance) }
+    val look = remember(appearance, brightnessPercent) { liveSubtitleLook(appearance, brightnessPercent) }
     val atTop = appearance.position == SubtitlePositionPreset.Top
     Box(
         modifier = Modifier
@@ -193,12 +197,16 @@ private data class LiveSubtitleLook(
     val scale: Float,
 )
 
-private fun liveSubtitleLook(raw: SubtitleAppearance): LiveSubtitleLook {
+private fun liveSubtitleLook(raw: SubtitleAppearance, brightnessPercent: Int): LiveSubtitleLook {
     val appearance = raw.sanitized()
+    // Dimmed like the player's own cues (SubtitleBrightnessController), so live
+    // AI lines match regular subtitles on HDR and Dolby Vision video.
     val text = hexColor(appearance.fontColor, Color.White).copy(alpha = appearance.textOpacity / 100f)
+        .withSubtitleBrightness(brightnessPercent)
     val background = hexColor(appearance.backgroundColor, Color.Black)
         .copy(alpha = appearance.backgroundOpacity / 100f)
-    val outline = hexColor(appearance.textOutlineColor, Color.Black)
+        .withSubtitleBrightness(brightnessPercent)
+    val outline = hexColor(appearance.textOutlineColor, Color.Black).withSubtitleBrightness(brightnessPercent)
     val box = background.takeIf { appearance.backgroundStyle == SubtitleBackgroundStylePreset.Box }
     val shadow = when {
         appearance.textOutline || appearance.backgroundStyle == SubtitleBackgroundStylePreset.Outline ->
