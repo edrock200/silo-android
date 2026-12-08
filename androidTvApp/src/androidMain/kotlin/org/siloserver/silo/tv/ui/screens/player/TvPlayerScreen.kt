@@ -2651,6 +2651,7 @@ fun TvPlayerScreen(
                         style = org.siloserver.silo.common.player.LiveSubtitleOverlayStyle.Tv,
                         appearance = subtitleAppearance,
                         onCoveringChanged = { liveSubtitleCovering = it },
+                        brightnessPercent = subtitleBrightness,
                     )
                 }
 
