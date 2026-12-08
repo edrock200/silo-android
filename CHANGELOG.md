@@ -6,6 +6,19 @@ button, live AI subtitles, and an admin console. Fork builds use the upstream pu
 APKs are on the
 [`apk-builds`](https://github.com/edrock200/silo-android/tree/apk-builds) branch.
 
+## 1.2.0-hevc (build 75) — 2026-12-08
+
+No new upstream Android changes. Signed with the same key as build 46. The
+admin spec was refreshed from silo-server `7d7e0b0c`.
+
+### Admin console (from the new spec)
+
+- Users: a restricted profile can now be allowed whole server collections,
+  which stay up to date as titles join them; new pages list, allow and
+  remove them.
+- Watch history import runs show how many ratings were imported (Plex and
+  Jellyfin ratings now come across).
+
 ## 1.2.0-hevc (build 74) — 2026-12-07
 
 No new upstream Android changes. Signed with the same key as build 46. The
