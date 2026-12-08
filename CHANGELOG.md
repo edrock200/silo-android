@@ -6,6 +6,21 @@ button, live AI subtitles, and an admin console. Fork builds use the upstream pu
 APKs are on the
 [`apk-builds`](https://github.com/edrock200/silo-android/tree/apk-builds) branch.
 
+## 1.2.0-hevc (build 76) — 2026-12-08
+
+Based on upstream `main` at `974ac543b` (public version 1.2.0, tester build
+`v1.2.0-beta.33`). Fork changes are carried over. Signed with the same key as
+build 46. The admin spec is unchanged.
+
+### Upstream changes since the previous build
+
+- feat(subtitles): add separate SDR, HDR, and Dolby Vision subtitle brightness (#1174)
+
+### Fork changes
+
+- Live AI subtitles follow the new subtitle brightness too, so they dim the
+  same way as regular subtitles on HDR and Dolby Vision video.
+
 ## 1.2.0-hevc (build 75) — 2026-12-08
 
 No new upstream Android changes. Signed with the same key as build 46. The
