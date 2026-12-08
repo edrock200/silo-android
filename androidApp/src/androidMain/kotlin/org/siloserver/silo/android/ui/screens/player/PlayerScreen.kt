@@ -2175,6 +2175,7 @@ fun PlayerScreen(
                         style = org.siloserver.silo.common.player.LiveSubtitleOverlayStyle.Phone,
                         appearance = subtitleAppearance,
                         onCoveringChanged = { liveSubtitleCovering = it },
+                        brightnessPercent = subtitleBrightness,
                     )
                 }
             }
