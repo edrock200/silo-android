@@ -185,6 +185,7 @@ class AdminCatalog(val spec: AdminSpec) {
         private val RESOURCE_TITLES = mapOf(
             "sessions" to "Now playing",
             "node-sessions" to "Node sessions",
+            "node-pairings" to "Node pairings (Mac)",
             "ai" to "AI services",
             "api-keys" to "API keys",
             "ips" to "IP addresses",
