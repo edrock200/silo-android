@@ -6,6 +6,19 @@ button, live AI subtitles, and an admin console. Fork builds use the upstream pu
 APKs are on the
 [`apk-builds`](https://github.com/edrock200/silo-android/tree/apk-builds) branch.
 
+## 1.2.0-hevc (build 77) — 2026-12-10
+
+No new upstream Android changes. Signed with the same key as build 46. The
+admin spec was refreshed from silo-server `57a91105`.
+
+### Admin console (from the new spec)
+
+- New Server › Node pairings (Mac) page: start adding a Mac as a transcode
+  node (it gives a one-time Terminal command and pairing text), check
+  whether the Mac has paired, and cancel an unfinished pairing.
+- Nodes: each node can now have path mappings that translate server paths
+  to the paths the node sees.
+
 ## 1.2.0-hevc (build 76) — 2026-12-08
 
 Based on upstream `main` at `974ac543b` (public version 1.2.0, tester build
