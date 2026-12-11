@@ -6,6 +6,23 @@ button, live AI subtitles, and an admin console. Fork builds use the upstream pu
 APKs are on the
 [`apk-builds`](https://github.com/edrock200/silo-android/tree/apk-builds) branch.
 
+## 1.2.0-hevc (build 78) — 2026-12-11
+
+Based on upstream `main` at `3d6faa0b4` (public version 1.2.0, tester build
+`v1.2.0-beta.33`). Fork changes are carried over. Signed with the same key as
+build 46. The admin spec is unchanged.
+
+### Upstream changes since the previous build
+
+- fix(player): clear subtitle search results when the episode changes (#1194)
+- fix(playback): stop treating Android's reported decoder bitrate as a hard limit (#1193)
+- fix(tv): use distinct mDNS instance names for SiloCast and pairing (#1190)
+- chore(network): send a Silo User-Agent with the app version (#1189)
+
+The decoder bitrate change works alongside the HEVC Level Override: the
+override still raises the reported HEVC levels, and HEVC no longer reports a
+bitrate ceiling that could force a transcode.
+
 ## 1.2.0-hevc (build 77) — 2026-12-10
 
 No new upstream Android changes. Signed with the same key as build 46. The
