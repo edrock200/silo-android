@@ -6,6 +6,23 @@ button, live AI subtitles, and an admin console. Fork builds use the upstream pu
 APKs are on the
 [`apk-builds`](https://github.com/edrock200/silo-android/tree/apk-builds) branch.
 
+## 1.2.0-hevc (build 80) — 2026-12-12
+
+Based on upstream `main` at `86ea00922` (public version 1.2.0, tester build
+`v1.2.0-beta.33`). Fork changes are carried over. Signed with the same key as
+build 46. The admin spec was refreshed from silo-server `54a6b450`.
+
+### Upstream changes since the previous build
+
+- feat(profiles): offer Silo farm avatars on Android and Android TV (#1204)
+- fix(diagnostics): let child profiles report to their own Silo server (#1202)
+
+### Admin console (from the new spec)
+
+- New Playback Insights › Problems page: failed starts, heavy buffering and
+  refused starts over a chosen range, grouped by client and device, with
+  the sessions behind them.
+
 ## 1.2.0-hevc (build 79) — 2026-12-12
 
 Based on upstream `main` at `83e28c8e4` (public version 1.2.0, tester build
