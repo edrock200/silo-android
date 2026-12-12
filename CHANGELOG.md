@@ -6,6 +6,23 @@ button, live AI subtitles, and an admin console. Fork builds use the upstream pu
 APKs are on the
 [`apk-builds`](https://github.com/edrock200/silo-android/tree/apk-builds) branch.
 
+## 1.2.0-hevc (build 79) — 2026-12-12
+
+Based on upstream `main` at `83e28c8e4` (public version 1.2.0, tester build
+`v1.2.0-beta.33`). Fork changes are carried over. Signed with the same key as
+build 46. The admin spec was refreshed from silo-server `78bc8dc1`.
+
+### Upstream changes since the previous build
+
+- feat(player): support connection_recovery_v1 headroom recovery and retest_after (#1192)
+
+### Admin console (from the new spec)
+
+- Libraries have a new setting to turn seek-preview (trickplay) generation
+  on or off, now that the server can import existing `.trickplay` folders
+  and `.bif` files. The trickplay pages show where each file's previews
+  came from and how many are waiting for a preview file.
+
 ## 1.2.0-hevc (build 78) — 2026-12-11
 
 Based on upstream `main` at `3d6faa0b4` (public version 1.2.0, tester build
