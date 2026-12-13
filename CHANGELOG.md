@@ -6,6 +6,22 @@ button, live AI subtitles, and an admin console. Fork builds use the upstream pu
 APKs are on the
 [`apk-builds`](https://github.com/edrock200/silo-android/tree/apk-builds) branch.
 
+## 1.2.0-hevc (build 81) — 2026-12-13
+
+Based on upstream `main` at `ba99870ef` (public version 1.2.0, tester build
+`v1.2.0-beta.33`). Fork changes are carried over. Signed with the same key as
+build 46. The admin spec was refreshed from silo-server `61f6703e`.
+
+### Upstream changes since the previous build
+
+- feat(tv): add Direct HD Audio Passthrough for TrueHD and DTS-HD on HDMI (#1183)
+- docs(agents): separate Android development and submission rules (#1209)
+
+### Admin console (from the new spec)
+
+- Refreshing an item's metadata can name the library to refresh it in, and
+  a new library can be created with its metadata providers chosen up front.
+
 ## 1.2.0-hevc (build 80) — 2026-12-12
 
 Based on upstream `main` at `86ea00922` (public version 1.2.0, tester build
