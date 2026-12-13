@@ -6,6 +6,16 @@ button, live AI subtitles, and an admin console. Fork builds use the upstream pu
 APKs are on the
 [`apk-builds`](https://github.com/edrock200/silo-android/tree/apk-builds) branch.
 
+## 1.2.0-hevc (build 82) — 2026-12-13
+
+Based on upstream `main` at `0d28ea222` (public version 1.2.0, tester build
+`v1.2.0-beta.33`). Fork changes are carried over. Signed with the same key as
+build 46. The admin spec is unchanged.
+
+### Upstream changes since the previous build
+
+- fix(player): decode Dolby audio to PCM on HDMI without bitstream support (#1212)
+
 ## 1.2.0-hevc (build 81) — 2026-12-13
 
 Based on upstream `main` at `ba99870ef` (public version 1.2.0, tester build
