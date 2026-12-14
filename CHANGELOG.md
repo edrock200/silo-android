@@ -6,6 +6,24 @@ button, live AI subtitles, and an admin console. Fork builds use the upstream pu
 APKs are on the
 [`apk-builds`](https://github.com/edrock200/silo-android/tree/apk-builds) branch.
 
+## 1.2.0-hevc (build 84) — 2026-12-14
+
+Based on upstream `main` at `aba4e0008` (public version 1.2.0, tester build
+`v1.2.0-beta.33`). Fork changes are carried over. Signed with the same key as
+build 46. The admin spec was refreshed from silo-server `2af214e1`.
+
+### Upstream changes since the previous build
+
+- feat(sync): connect personal and shared devices on Android and Android TV (#1221)
+
+### Admin console (from the new spec)
+
+- Users: see and revoke each user's app keys and device pre-approvals,
+  deny a pending app key, create a sign-in link (optionally emailed),
+  review profile-set edits, and clear a profile's overrides.
+- Sign-in: list the accounts at risk before turning off app keys or
+  password sign-in.
+
 ## 1.2.0-hevc (build 83) — 2026-12-13 (afternoon)
 
 Based on upstream `main` at `c415d61d2` (public version 1.2.0, tester build
