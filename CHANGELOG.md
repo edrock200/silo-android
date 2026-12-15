@@ -6,6 +6,23 @@ button, live AI subtitles, and an admin console. Fork builds use the upstream pu
 APKs are on the
 [`apk-builds`](https://github.com/edrock200/silo-android/tree/apk-builds) branch.
 
+## 1.2.0-hevc (build 85) — 2026-12-15
+
+Based on upstream `main` at `98df6383d` (public version 1.2.0, tester build
+`v1.2.0-beta.33`). Fork changes are carried over. Signed with the same key as
+build 46. The admin spec was refreshed from silo-server `8e36c6bc`.
+
+### Upstream changes since the previous build
+
+- feat(watch-party): prepare the next episode on Android and Android TV (#1223)
+- feat(profiles): load avatar choices from the server on Android and TV (#1225)
+- revert: hold Android Sync setup and preserve saved servers (#1224)
+
+### Admin console (from the new spec)
+
+- Activity → AI subtitle jobs: see running and past AI subtitle jobs,
+  what the server can do, and cancel a job.
+
 ## 1.2.0-hevc (build 84) — 2026-12-14
 
 Based on upstream `main` at `aba4e0008` (public version 1.2.0, tester build
