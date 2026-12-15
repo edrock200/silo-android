@@ -211,12 +211,13 @@ class AdminCatalog(val spec: AdminSpec) {
             "issue-trackers" to "Issue trackers",
             "issue-settings" to "Issue reporting",
             "metadata" to "Metadata curation",
+            "subtitle-jobs" to "AI subtitle jobs",
         )
 
         private val ACTIVITY = setOf(
             "dashboard", "stats", "sessions", "node-sessions", "requests", "request-counts", "tasks", "jobs",
             "logs", "server", "system", "playback-history", "insights", "stream-telemetry", "downloads",
-            "issues", "issue-trackers", "issue-settings",
+            "issues", "issue-trackers", "issue-settings", "subtitle-jobs",
         )
         private val PEOPLE = setOf(
             "users", "invitations", "invite-codes", "access-groups", "policy", "devices", "api-keys",
