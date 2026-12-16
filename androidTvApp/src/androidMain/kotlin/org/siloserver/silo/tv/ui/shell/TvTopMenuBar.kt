@@ -132,6 +132,7 @@ private sealed class TvTopMenuFocus {
     data class Tab(val type: TvLibraryTabType) : TvTopMenuFocus()
     data object ForYou : TvTopMenuFocus()
     data object Calendar : TvTopMenuFocus()
+    data object LiveTv : TvTopMenuFocus() // Fork: IPTV
     data object Search : TvTopMenuFocus()
     data object Profile : TvTopMenuFocus()
 }
@@ -206,6 +207,7 @@ fun TvTopMenuBar(
 ) {
     val homeFocusRequester = remember { FocusRequester() }
     val calendarFocusRequester = remember { FocusRequester() }
+    val liveTvFocusRequester = remember { FocusRequester() } // Fork: IPTV
     val forYouFocusRequester = remember { FocusRequester() }
     val searchFocusRequester = remember { FocusRequester() }
     val profileFocusRequester = remember { FocusRequester() }
@@ -248,6 +250,7 @@ fun TvTopMenuBar(
         TvRootDestination.Home -> TvTopMenuFocus.Home
         TvRootDestination.ForYou -> TvTopMenuFocus.ForYou
         TvRootDestination.Calendar -> TvTopMenuFocus.Calendar
+        TvRootDestination.LiveTv -> TvTopMenuFocus.LiveTv
         is TvRootDestination.LibraryType -> TvTopMenuFocus.Tab(root.type)
     }
 
@@ -261,6 +264,7 @@ fun TvTopMenuBar(
         is TvTopMenuFocus.Tab -> tabFocusRequesters[focus.type] ?: homeFocusRequester
         TvTopMenuFocus.ForYou -> forYouFocusRequester
         TvTopMenuFocus.Calendar -> calendarFocusRequester
+        TvTopMenuFocus.LiveTv -> liveTvFocusRequester
         TvTopMenuFocus.Search -> searchFocusRequester
         TvTopMenuFocus.Profile -> profileFocusRequester
     }
@@ -275,6 +279,7 @@ fun TvTopMenuBar(
     fun selectedEntryRequester(): FocusRequester = when (val root = selectedRoot) {
         TvRootDestination.Home -> homeFocusRequester
         TvRootDestination.Calendar -> calendarFocusRequester
+        TvRootDestination.LiveTv -> liveTvFocusRequester
         is TvRootDestination.LibraryType -> tabFocusRequesters[root.type] ?: homeFocusRequester
         TvRootDestination.ForYou -> forYouFocusRequester
         null -> if (isSearchActive) searchFocusRequester else homeFocusRequester
@@ -615,6 +620,19 @@ fun TvTopMenuBar(
                         modifier = Modifier.onGloballyPositioned {
                             onTabAnchor(TvTopMenuPanel.Root(TvRootDestination.ForYou), it)
                         },
+                    )
+
+                    // Fork: IPTV
+                    TvRootDestination.LiveTv -> TvTopMenuTab(
+                        label = stringResource(CommonR.string.fork_iptv_tv_liveTv),
+                        isSelected = selectedRoot == TvRootDestination.LiveTv,
+                        isFocused = focusedButton == TvTopMenuFocus.LiveTv,
+                        canFocus = canFocusButton(TvTopMenuFocus.LiveTv),
+                        focusRequester = liveTvFocusRequester,
+                        onFocusChanged = { hasFocus ->
+                            focusedButton = if (hasFocus) TvTopMenuFocus.LiveTv else focusedButton.takeUnless { it == TvTopMenuFocus.LiveTv }
+                        },
+                        onClick = { onSelectRoot(TvRootDestination.LiveTv) },
                     )
 
                     TvRootDestination.Calendar -> TvTopMenuTab(

@@ -33,6 +33,7 @@ import org.siloserver.silo.common.ui.marquee.MarqueeBackdrop
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import org.siloserver.silo.tv.ui.screens.livetv.player.tvIptvPlayerGraph
+import org.siloserver.silo.tv.ui.screens.livetv.tvIptvGraph
 import org.siloserver.silo.common.player.video.VideoPlayerRouteArgs
 import org.siloserver.silo.network.ServerRegistry
 import org.siloserver.silo.tv.profiles.noAccountOpenButAnotherSignedIn
@@ -1074,6 +1075,7 @@ fun TvAppNavigation(
     ) {
         MarqueeBackdrop(mirrored = true)
     }
+    org.siloserver.silo.tv.ui.screens.livetv.TvIptvAppHost(navController) // Fork: IPTV
     NavHost(
         navController = navController,
         startDestination = startDestination,
@@ -2037,6 +2039,7 @@ fun TvAppNavigation(
         }
 
         tvIptvPlayerGraph(navController)
+        tvIptvGraph(navController) // Fork: IPTV pages
         composable(TvRoute.AdminConsole.route) {
             org.siloserver.silo.tv.ui.screens.admin.TvAdminConsoleScreen(
                 onClose = { navController.popBackStack() },
