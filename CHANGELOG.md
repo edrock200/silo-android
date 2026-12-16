@@ -6,6 +6,26 @@ button, live AI subtitles, and an admin console. Fork builds use the upstream pu
 APKs are on the
 [`apk-builds`](https://github.com/edrock200/silo-android/tree/apk-builds) branch.
 
+## 1.2.0-hevc (build 87) — 2026-12-16
+
+Based on upstream `main` at `090915d1b` (public version 1.2.0, tester build
+`v1.2.0-beta.33`). Fork changes are carried over. Signed with the same key as
+build 46. The admin spec is unchanged.
+
+### Upstream changes since the previous build
+
+- fix(push): register once more so older phones record their login session (#838)
+- feat(notifications): drop removed notification toggles and show watchlist.available (#662)
+- build(android): update runtime dependencies and Android build tooling (#1233)
+- fix(tv): announce the on/off state of profile form switches (#1041)
+- fix(playback): show Original Language for audio and drop the TV English fallback (#1217)
+- feat(profiles): let a household manager block a profile from requests (#610)
+- fix(home): save Home row order and visibility to the profile on the server (#664)
+- fix(membership): refresh expiring tokens before Favorites and Watchlist changes (#1236)
+- feat(metadata): manage matches, artwork and metadata on Android phones and tablets (#1235)
+- test(tv): wait for library settings before checking box set search (#1237)
+- ci: remove unused Linux runner routing (#1238)
+
 ## 1.2.0-hevc (build 86) — 2026-12-15
 
 Based on upstream `main` at `f57f295cd` (public version 1.2.0, tester build
