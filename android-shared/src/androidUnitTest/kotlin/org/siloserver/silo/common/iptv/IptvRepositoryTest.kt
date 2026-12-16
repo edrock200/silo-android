@@ -120,6 +120,26 @@ class IptvRepositoryTest {
     }
 
     @Test
+    fun lockedGroupChannelsAndTheirRecordingsStayLockedWhenOpenedDirectly(): Unit = runBlocking {
+        val source = add(m3uConfig())
+        val sport = repo.shownChannels().first { it.channel.group == "Sport" }.channel
+        val news = repo.shownChannels().first { it.channel.group == "News" }.channel
+        val programme = IptvProgramme("x", server.nowMs / 1000 + 3600, server.nowMs / 1000 + 7200, "Match")
+        repo.scheduleRecording(source.id, sport.id, programme, sport.name)
+        repo.scheduleRecording(source.id, news.id, programme.copy(title = "Bulletin"), news.name)
+        repo.setParentalPin("1234")
+        repo.setGroupLocked(source.id, "Sport", true)
+        assertTrue(repo.isChannelLocked(source.id, sport.id), "a direct open (reminder, search, recording) is refused")
+        assertFalse(repo.isChannelLocked(source.id, news.id))
+        assertEquals(listOf("Bulletin"), repo.recordings().map { it.title }, "recordings of locked channels are hidden")
+        assertTrue(repo.unlockParental("1234"))
+        assertFalse(repo.isChannelLocked(source.id, sport.id))
+        assertEquals(setOf("Match", "Bulletin"), repo.recordings().map { it.title }.toSet())
+        repo.lockParental()
+        assertTrue(repo.isChannelLocked(source.id, sport.id))
+    }
+
+    @Test
     fun numberingGroupsHidingAndParentalLock(): Unit = runBlocking {
         val source = add(m3uConfig())
         var shown = repo.shownChannels()

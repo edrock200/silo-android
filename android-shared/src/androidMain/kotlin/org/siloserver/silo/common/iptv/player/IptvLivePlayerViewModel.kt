@@ -24,7 +24,12 @@ import org.siloserver.silo.common.iptv.IptvRoutes
 import org.siloserver.silo.common.iptv.IptvShownChannel
 import org.siloserver.silo.common.iptv.sync.IptvHttp
 
-enum class IptvLiveStatus { LOADING, CONNECTING, PLAYING, RECONNECTING, FAILED, NO_CHANNEL }
+enum class IptvLiveStatus {
+    LOADING, CONNECTING, PLAYING, RECONNECTING, FAILED, NO_CHANNEL,
+
+    /** The channel's group is locked and the parental lock is on: nothing plays. */
+    LOCKED,
+}
 
 /** What the live player screens draw (TV and phone). */
 data class IptvLiveUiState(
@@ -129,10 +134,16 @@ class IptvLivePlayerViewModel(
             val list = if (index >= 0) {
                 shown
             } else {
-                // A hidden or locked channel opened directly: play it, zap from it into the list.
+                // A hidden channel opened directly (reminder, search, recordings): play it, zap from it
+                // into the list. A channel of a locked group is refused while the parental lock is on.
                 val single = repository.channel(sourceId, channelId)
                 if (single == null) {
                     _state.update { it.copy(status = IptvLiveStatus.NO_CHANNEL) }
+                    return@launch
+                }
+                if (runCatching { repository.isChannelLocked(sourceId, channelId) }.getOrDefault(true)) {
+                    IptvLog.i("locked channel refused")
+                    _state.update { it.copy(status = IptvLiveStatus.LOCKED, channel = single) }
                     return@launch
                 }
                 index = 0
@@ -169,6 +180,13 @@ class IptvLivePlayerViewModel(
         recoverJob?.cancel()
         seekJob?.cancel()
         recoverCycles = 0
+        // The zapping list was built while locked groups showed; they may be locked again since.
+        if (runCatching { repository.isChannelLocked(channel.channel.sourceId, channel.channel.id) }.getOrDefault(true)) {
+            session = null
+            controller.stop()
+            _state.update { it.copy(channel = channel, status = IptvLiveStatus.LOCKED, error = null, errorCode = null) }
+            return true
+        }
         _state.update {
             it.copy(
                 channel = channel,

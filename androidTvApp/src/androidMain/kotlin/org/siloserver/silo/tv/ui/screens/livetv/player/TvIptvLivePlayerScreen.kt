@@ -199,6 +199,7 @@ fun TvIptvLivePlayerScreen(
                 onRetry = viewModel::retry,
             )
             IptvLiveStatus.NO_CHANNEL -> CenterStatus(stringResource(CommonR.string.fork_iptv_player_noChannel), spinner = false)
+            IptvLiveStatus.LOCKED -> CenterStatus(stringResource(CommonR.string.fork_iptv_ui_error_channelLocked), spinner = false)
             IptvLiveStatus.PLAYING -> Unit
         }
 
@@ -287,7 +288,7 @@ fun TvIptvLivePlayerScreen(
         )
     }
 
-    if (state.status == IptvLiveStatus.NO_CHANNEL) {
+    if (state.status == IptvLiveStatus.NO_CHANNEL || state.status == IptvLiveStatus.LOCKED) {
         BackHandler { onExit() }
     }
 }

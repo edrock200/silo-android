@@ -133,7 +133,7 @@ fun IptvLivePlayerScreen(
             delay(500)
         }
     }
-    if (state.status == IptvLiveStatus.NO_CHANNEL) {
+    if (state.status == IptvLiveStatus.NO_CHANNEL || state.status == IptvLiveStatus.LOCKED) {
         androidx.activity.compose.BackHandler { onExit() }
     }
 
@@ -178,6 +178,7 @@ fun IptvLivePlayerScreen(
                 onRetry = viewModel::retry,
             )
             IptvLiveStatus.NO_CHANNEL -> PhoneStatus(stringResource(CommonR.string.fork_iptv_player_noChannel), spinner = false)
+            IptvLiveStatus.LOCKED -> PhoneStatus(stringResource(CommonR.string.fork_iptv_ui_error_channelLocked), spinner = false)
             IptvLiveStatus.PLAYING -> Unit
         }
 

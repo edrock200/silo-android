@@ -55,8 +55,10 @@ class IptvMultiviewViewModel(
             val list = runCatching { repository.shownChannels() }.getOrDefault(emptyList())
             _channels.value = list
             if (sourceId != null && channelId != null) {
+                // A channel of a locked group (opened directly) stays out while the parental lock is on.
                 val first = list.firstOrNull { it.channel.sourceId == sourceId && it.channel.id == channelId }
                     ?: repository.channel(sourceId, channelId)
+                        ?.takeUnless { runCatching { repository.isChannelLocked(sourceId, channelId) }.getOrDefault(true) }
                 if (first != null) controller.setChannel(0, first)
             }
         }

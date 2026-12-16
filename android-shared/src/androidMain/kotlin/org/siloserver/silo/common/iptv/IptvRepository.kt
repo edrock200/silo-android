@@ -780,9 +780,11 @@ class IptvRepository(
         }
     }
 
-    /** A finished recording's file. */
+    /** A finished recording's file (null while its channel's group is locked). */
     suspend fun recordingStream(recordingId: String): IptvStreamRequest? = withContext(io) {
-        val path = store.recording(recordingId)?.path ?: return@withContext null
+        val row = store.recording(recordingId) ?: return@withContext null
+        if (isChannelLocked(row.sourceId, row.channelId)) return@withContext null
+        val path = row.path ?: return@withContext null
         val file = File(path)
         if (!file.isFile) null else IptvStreamRequest(Uri.fromFile(file).toString(), emptyMap(), isLive = false)
     }
@@ -1218,9 +1220,42 @@ class IptvRepository(
     // Recordings (data; the recorder writes the files)
     // =========================================================================
 
-    /** Recordings of the profile's sources, newest first. */
+    /**
+     * Recordings of the profile's sources, newest first. While the parental
+     * lock is on, recordings of channels in a locked group are left out (like
+     * the channels themselves); they come back once unlocked.
+     */
     suspend fun recordings(): List<IptvRecording> = withContext(io) {
-        _sources.value.flatMap { store.recordings(it.id) }.sortedByDescending { it.startSec }
+        _sources.value.flatMap { source ->
+            val rows = store.recordings(source.id)
+            val locked = lockedNames(source)
+            if (locked.isEmpty()) rows else rows.filter { !channelInLockedGroup(source.id, it.channelId, locked) }
+        }.sortedByDescending { it.startSec }
+    }
+
+    private fun channelInLockedGroup(sourceId: String, channelId: String, locked: Set<String>): Boolean {
+        val group = store.channel(sourceId, channelId)?.group ?: return false
+        return group in locked
+    }
+
+    /**
+     * True when [channelId]'s group is locked and the parental lock is on: the
+     * players refuse to play it (also when opened directly from a reminder,
+     * search hit or recording) until the PIN unlocks locked groups.
+     */
+    suspend fun isChannelLocked(sourceId: String, channelId: String): Boolean {
+        if (_parentalUnlocked.value) return false
+        val source = sourceOf(sourceId) ?: return false
+        val locked = source.config.lockedGroups.toSet()
+        if (locked.isEmpty()) return false
+        return try {
+            withContext(io) { channelInLockedGroup(sourceId, channelId, locked) }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            IptvLog.w("lock check failed (${IptvRedactor.describe(e)})")
+            true
+        }
     }
 
     suspend fun recording(id: String): IptvRecording? = withContext(io) { store.recording(id) }

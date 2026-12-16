@@ -473,5 +473,6 @@
     <string name="fork_iptv_phone_errorInterrupted">The last refresh stopped when Silo closed. Refresh again.</string>
     <string name="fork_iptv_phone_errorGeneric">Something went wrong. Try again.</string>
     <string name="fork_iptv_ui_error_storage">Silo couldn\'t save this on the device. Try again; if it keeps failing, restart Silo.</string>
+    <string name="fork_iptv_ui_error_channelLocked">This channel is in a locked group. Show locked groups with your IPTV PIN in Live TV to watch it.</string>
     <string name="fork_iptv_ui_error_pinNotSaved">Silo couldn\'t save the PIN. Try again.</string>
 </resources>
