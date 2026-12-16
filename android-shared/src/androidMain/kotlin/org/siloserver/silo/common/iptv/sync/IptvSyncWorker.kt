@@ -243,6 +243,9 @@ class IptvSyncWorker(
         try {
             val total = importXtreamVod(source, http.xtream(c))
             store.recordSync(source.id, VOD_KIND, ok = true, count = total, nowMs = nowMs())
+        } catch (e: EmptyVodAnswer) {
+            store.recordSync(source.id, VOD_KIND, ok = false, error = e.message, nowMs = nowMs())
+            throw IptvSyncException(e.message)
         } catch (e: XtreamAuthException) {
             store.recordSync(source.id, VOD_KIND, ok = false, error = "login refused", nowMs = nowMs())
             throw IptvSyncException("login refused", authFailed = true)
@@ -297,6 +300,11 @@ class IptvSyncWorker(
             store.beginChannelImport(sourceId)
             throw e
         }
+        if (index == 0) {
+            // `[]`, `null` or an empty body: a provider hiccup, not a real empty list. Keep the stored channels.
+            store.beginChannelImport(sourceId)
+            throw IptvSyncException("the playlist has no channels")
+        }
         store.commitChannelImport(
             sourceId,
             groupOrder.map { (name, i) -> IptvGroup(sourceId, IptvGroupKind.LIVE, name, name, i) },
@@ -304,7 +312,11 @@ class IptvSyncWorker(
         IptvLog.i("xtream live imported channels=$index categories=${categories.size}")
         if (!withVod) return index
         if (c.includeVod) {
-            importXtreamVod(source, api)
+            try {
+                importXtreamVod(source, api)
+            } catch (e: EmptyVodAnswer) {
+                store.recordSync(sourceId, VOD_KIND, ok = false, error = e.message, nowMs = nowMs())
+            }
         } else {
             store.replaceVod(sourceId, IptvGroupKind.MOVIE, emptyList(), emptyList())
             store.replaceVod(sourceId, IptvGroupKind.SERIES, emptyList(), emptyList())
@@ -319,6 +331,7 @@ class IptvSyncWorker(
         categories: () -> List<XtreamCategory>,
         action: String,
         api: XtreamApi,
+        emptyVodKept: MutableSet<IptvGroupKind>,
         map: (JsonObject, Int) -> IptvVodRow?,
     ): Int? {
         val sourceId = source.id
@@ -335,6 +348,13 @@ class IptvSyncWorker(
                 }
                 store.stageVod(sourceId, kind, mapped)
                 progress(if (kind == IptvGroupKind.MOVIE) IptvSyncPhase.MOVIES else IptvSyncPhase.SERIES, count)
+            }
+            if (count == 0 && store.vodCount(sourceId, kind) > 0) {
+                // An empty answer must not wipe a library that was there: keep it and report the refresh as failed.
+                store.beginVodImport(sourceId, kind)
+                IptvLog.w("xtream ${kind.id} answered no rows; the stored ones are kept")
+                emptyVodKept += kind
+                return null
             }
             store.commitVodImport(sourceId, kind, cats.mapIndexed { i, cat -> IptvGroup(sourceId, kind, cat.id, cat.name, i) })
             return count
@@ -354,8 +374,10 @@ class IptvSyncWorker(
 
     private suspend fun importXtreamVod(source: IptvSource, api: XtreamApi): Int {
         val sourceId = source.id
+        // Kinds whose list came back empty while rows were stored (kept; reported as a VOD sync error).
+        val emptyVodKept = HashSet<IptvGroupKind>()
         progress(IptvSyncPhase.MOVIES)
-        val movies = importVodList(source, IptvGroupKind.MOVIE, api::vodCategories, "get_vod_streams", api) { row, i ->
+        val movies = importVodList(source, IptvGroupKind.MOVIE, api::vodCategories, "get_vod_streams", api, emptyVodKept) { row, i ->
             val id = xtreamString(row["stream_id"]) ?: return@importVodList null
             IptvVodRow(
                 sourceId = sourceId,
@@ -375,7 +397,7 @@ class IptvSyncWorker(
         }
         if (movies != null) IptvLog.i("xtream movies imported=$movies")
         progress(IptvSyncPhase.SERIES)
-        val series = importVodList(source, IptvGroupKind.SERIES, api::seriesCategories, "get_series", api) { row, i ->
+        val series = importVodList(source, IptvGroupKind.SERIES, api::seriesCategories, "get_series", api, emptyVodKept) { row, i ->
             val id = xtreamString(row["series_id"]) ?: return@importVodList null
             IptvVodRow(
                 sourceId = sourceId,
@@ -393,7 +415,12 @@ class IptvSyncWorker(
             )
         }
         if (series != null) IptvLog.i("xtream series imported=$series")
-        return (movies ?: 0) + (series ?: 0)
+        val total = (movies ?: 0) + (series ?: 0)
+        if (emptyVodKept.isNotEmpty()) {
+            val what = emptyVodKept.sortedBy { it.ordinal }.joinToString(" and ") { if (it == IptvGroupKind.MOVIE) "movies" else "series" }
+            throw EmptyVodAnswer("the provider listed no $what; the stored ones are kept")
+        }
+        return total
     }
 
     // ---- guide ---------------------------------------------------------------------
@@ -588,6 +615,9 @@ class IptvSyncWorker(
         store.setChannelEpgIds(source.id, updates)
         IptvLog.i("guide matching channels=${updates.size} by_id=$byId by_name=$byName")
     }
+
+    /** Movies or series answered no rows while some were stored: they are kept and the VOD refresh counts as failed. */
+    private class EmptyVodAnswer(override val message: String) : Exception(message)
 
     companion object {
         const val PLAYLIST_KIND = "playlist"

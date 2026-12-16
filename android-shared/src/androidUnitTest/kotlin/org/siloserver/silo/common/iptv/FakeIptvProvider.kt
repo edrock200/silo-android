@@ -46,6 +46,9 @@ class FakeIptvProvider(
     var extraM3u = ""
     var extraGuide = ""
 
+    /** `player_api.php` actions answered with this raw body instead (e.g. `[]`, `null`, empty). */
+    val rawAnswers = HashMap<String, String>()
+
     /** The guide's day: programmes run on the hour from 6 hours before [nowMs]. */
     var nowMs: Long = 1_795_000_000_000L // 2026-11-17T…Z, fixed
 
@@ -266,7 +269,10 @@ class FakeIptvProvider(
         return when {
             path == "/player_api.php" -> {
                 val action = url.queryParameter("action")
-                if (truncateLists && action in setOf("get_live_streams", "get_vod_streams", "get_series")) {
+                val raw = rawAnswers[action]
+                if (raw != null && authorised) {
+                    json(raw)
+                } else if (truncateLists && action in setOf("get_live_streams", "get_vod_streams", "get_series")) {
                     val full = api(action, url).toString()
                     json(full.substring(0, full.length / 2))
                 } else if (!authorised) {

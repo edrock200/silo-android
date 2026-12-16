@@ -207,6 +207,50 @@ class IptvSyncTest {
     }
 
     @Test
+    fun emptyXtreamChannelListNeverWipesTheChannels(): Unit = runBlocking {
+        val source = xtreamSource(server.base)
+        worker().importPlaylist(source)
+        val channels = store.channelCount(source.id)
+        assertTrue(channels > 0)
+        for (body in listOf("[]", "null", "")) {
+            server.rawAnswers["get_live_streams"] = body
+            val e = assertFailsWith<IptvSyncException>("body '$body'") { worker().importPlaylist(source) }
+            assertEquals("the playlist has no channels", e.message)
+            assertEquals(channels, store.channelCount(source.id), "body '$body' kept the channels")
+            assertEquals("the playlist has no channels", store.syncRecord(source.id, IptvSyncWorker.PLAYLIST_KIND).error)
+        }
+    }
+
+    @Test
+    fun emptyXtreamVodListKeepsStoredRowsAndRecordsAnError(): Unit = runBlocking {
+        val source = xtreamSource(server.base)
+        worker().importPlaylist(source)
+        assertEquals(4, store.vodCount(source.id, IptvGroupKind.MOVIE))
+        for (body in listOf("[]", "null", "")) {
+            server.rawAnswers["get_vod_streams"] = body
+            val error = runIptvRefreshSteps(worker(), source, playlist = false, guide = false, vod = true)
+            assertNotNull(error, "body '$body'")
+            assertEquals(4, store.vodCount(source.id, IptvGroupKind.MOVIE), "body '$body' kept the movies")
+            assertEquals(1, store.vodCount(source.id, IptvGroupKind.SERIES), "series still imported")
+            assertNotNull(store.syncRecord(source.id, IptvSyncWorker.VOD_KIND).error)
+        }
+        // The full refresh path (channels with VOD) keeps them too and still succeeds for channels.
+        assertEquals(6, worker().importPlaylist(source))
+        assertEquals(4, store.vodCount(source.id, IptvGroupKind.MOVIE))
+        assertNotNull(store.syncRecord(source.id, IptvSyncWorker.VOD_KIND).error)
+    }
+
+    @Test
+    fun emptyXtreamVodListOnAFirstReadIsFine(): Unit = runBlocking {
+        val source = xtreamSource(server.base)
+        server.rawAnswers["get_series"] = "[]"
+        assertNull(runIptvRefreshSteps(worker(), source, playlist = true, guide = false, vod = true))
+        assertEquals(0, store.vodCount(source.id, IptvGroupKind.SERIES))
+        assertEquals(4, store.vodCount(source.id, IptvGroupKind.MOVIE))
+        assertNull(store.syncRecord(source.id, IptvSyncWorker.VOD_KIND).error)
+    }
+
+    @Test
     fun cutOffListKeepsStoredChannelsAndMovies(): Unit = runBlocking {
         val source = xtreamSource(server.base)
         worker().importPlaylist(source)
