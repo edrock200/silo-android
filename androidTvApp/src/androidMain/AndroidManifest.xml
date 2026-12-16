@@ -33,6 +33,8 @@
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
+    <!-- Fork: IPTV recordings run in a dataSync foreground service. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
     <!--
         Fork: voice typing in Search. Some Android TV keyboards only listen
@@ -150,6 +152,11 @@
                 android:value="androidx.startup"
                 tools:node="remove" />
         </provider>
+        <!-- Fork: IPTV recordings keep the process alive in the background (dataSync). -->
+        <service
+            android:name="org.siloserver.silo.common.iptv.record.IptvRecordingService"
+            android:exported="false"
+            android:foregroundServiceType="dataSync" />
         <!-- Fork: plays YouTube trailers in-app (no YouTube profile picker). -->
         <activity
             android:name="org.siloserver.silo.common.ui.YoutubeTrailerActivity"

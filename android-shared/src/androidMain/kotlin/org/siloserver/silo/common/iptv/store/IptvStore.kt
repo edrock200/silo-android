@@ -908,6 +908,14 @@ open class IptvStore(private val database: IptvDatabase, private val secretBox: 
 
     fun deleteRecording(id: String) = exec("DELETE FROM recordings WHERE id = ?", id)
 
+    /** Every recording of every scope (the recorder works below the profile scope). */
+    fun allRecordings(): List<IptvRecording> = query("SELECT * FROM recordings ORDER BY start", null) { c ->
+        buildList { while (c.moveToNext()) add(recordingFrom(c)) }
+    }
+
+    /** Progress of a running recording, without touching its state. */
+    fun setRecordingBytes(id: String, bytes: Long) = exec("UPDATE recordings SET bytes = ? WHERE id = ?", bytes, id)
+
     fun putRule(rule: IptvRecordingRule) = exec(
         "INSERT OR REPLACE INTO recording_rules (id, source_id, title, title_lower, channel_id, channel_name, any_channel, " +
             "new_only, keep_last, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",

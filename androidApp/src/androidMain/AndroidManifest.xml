@@ -187,6 +187,15 @@
             android:name="androidx.work.impl.foreground.SystemForegroundService"
             android:foregroundServiceType="dataSync"
             tools:node="merge" />
+        <!-- Fork: IPTV recordings keep the process alive in the background (dataSync). -->
+        <service
+            android:name="org.siloserver.silo.common.iptv.record.IptvRecordingService"
+            android:exported="false"
+            android:foregroundServiceType="dataSync" />
+        <!-- Fork: IPTV programme reminders (inexact alarm → notification). -->
+        <receiver
+            android:name="org.siloserver.silo.common.iptv.remind.IptvReminderReceiver"
+            android:exported="false" />
         <!-- Fork: plays YouTube trailers in-app (no YouTube profile picker). -->
         <activity
             android:name="org.siloserver.silo.common.ui.YoutubeTrailerActivity"

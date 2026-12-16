@@ -10,4 +10,24 @@
     <string name="fork_hevcLevelOverride_autoWithDecoder">Auto (decoder reports %1$s)</string>
     <string name="fork_hevcLevelOverride_level">Level %1$s</string>
     <string name="fork_hevcLevelOverride_footer">HEVC Level Override reports a higher HEVC level than this device\'s decoder advertises, so the server direct plays files tagged above it (such as level 6.1) instead of transcoding them. The server still applies the decoder\'s resolution, frame rate, bitrate and bit depth limits. Files that truly exceed the decoder may stutter or fail.</string>
+    <!-- Fork: IPTV recording and reminders (record / remind packages). -->
+    <string name="fork_iptv_rec_channel">Recordings</string>
+    <string name="fork_iptv_rec_notificationRecording">Silo is recording</string>
+    <string name="fork_iptv_rec_notificationDue">Silo has a recording due</string>
+    <string name="fork_iptv_rec_stateScheduled">Scheduled</string>
+    <string name="fork_iptv_rec_stateRecording">Recording</string>
+    <string name="fork_iptv_rec_stateCompleted">Recorded</string>
+    <string name="fork_iptv_rec_stateFailed">Failed</string>
+    <string name="fork_iptv_rec_stateCancelled">Cancelled</string>
+    <string name="fork_iptv_rec_errorInterrupted">Stopped when Silo closed. What was recorded is kept.</string>
+    <string name="fork_iptv_rec_errorMissed">Missed: Silo was not running when it started.</string>
+    <string name="fork_iptv_rec_errorUnavailable">The channel is no longer available.</string>
+    <string name="fork_iptv_rec_errorStream">The provider stopped sending the stream.</string>
+    <string name="fork_iptv_rec_errorNothing">Nothing was recorded.</string>
+    <string name="fork_iptv_rec_closedHint">Recordings run while Silo is open or in the background. One due while Silo is closed is missed.</string>
+    <string name="fork_iptv_remind_channel">Programme reminders</string>
+    <string name="fork_iptv_remind_starting">Starting now</string>
+    <string name="fork_iptv_remind_startingOn">Starting now on %1$s</string>
+    <string name="fork_iptv_remind_watchNow">Watch now</string>
+    <string name="fork_iptv_remind_dismiss">Dismiss</string>
 </resources>
