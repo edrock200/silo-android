@@ -357,8 +357,9 @@ fun TvMainShell(
         showAudiobooksTab = runCatching { tvLibraryScopeStore.getShowAudiobooksTab() }.getOrDefault(false)
         showAudiobooksTabResolved = true
     }
-    val visibleRoots = remember(libraries, showAudiobooksTab) {
-        visibleTvRoots(libraries, showAudiobooks = showAudiobooksTab)
+    val showLiveTv by koinInject<org.siloserver.silo.common.iptv.IptvRepository>().hasLiveTv.collectAsState() // Fork: IPTV
+    val visibleRoots = remember(libraries, showAudiobooksTab, showLiveTv) {
+        visibleTvRoots(libraries, showAudiobooks = showAudiobooksTab, showLiveTv = showLiveTv)
     }
 
     // In-session scope/pill selections per library type. Scope selections are
@@ -993,7 +994,7 @@ fun TvMainShell(
         if (dest is TvRootDestination.LibraryType) {
             sectionRequestNonces[dest.type] = (sectionRequestNonces[dest.type] ?: 0) + 1
         }
-        if (dest == TvRootDestination.Calendar) {
+        if (dest == TvRootDestination.Calendar || dest == TvRootDestination.LiveTv) {
             // Calendar owns an explicit shell-token -> active-filter focus
             // handoff. Requesting the parent content group here races that
             // handoff and restores Home's last descendant during the route
@@ -1660,6 +1661,16 @@ fun TvMainShell(
                         onContentUpFallbackChanged = onContentUpFallback,
                     )
                 }
+                // Fork: IPTV
+                shellComposable(TvMainRoute.LiveTv.route) {
+                    org.siloserver.silo.tv.ui.screens.livetv.TvLiveTvScreen(
+                        onInitialContentFocus = { focusState.closeProfileMenuForContent() },
+                        onMoveUpToMenu = { focusState.requestMenuFocus(TvTopMenuPanel.Root(TvRootDestination.LiveTv)) },
+                        focusRequest = contentFocusRequest,
+                        onContentUpFallbackChanged = onContentUpFallback,
+                        onOpenSettings = { navigateToRoute(TvMainRoute.Settings.route) },
+                    )
+                }
                 shellComposable(TvMainRoute.Browse.route) {
                     TvBrowseScreen(
                         onOpenItemDetail = openContentItemDetail,
@@ -2061,6 +2072,7 @@ private fun mapRouteToRoot(route: String): TvRootDestination? = when (route) {
     TvMainRoute.Music.route -> TvRootDestination.LibraryType(TvLibraryTabType.Music)
     TvMainRoute.Audiobooks.route -> TvRootDestination.LibraryType(TvLibraryTabType.Audiobooks)
     TvMainRoute.Calendar.route -> TvRootDestination.Calendar
+    TvMainRoute.LiveTv.route -> TvRootDestination.LiveTv
     TvMainRoute.ForYou.route -> TvRootDestination.ForYou
     // Search maps to null so no top tab is highlighted (trailing icon).
     // Request detail/Settings/Audio/Libraries are likewise non-tab.
@@ -2083,6 +2095,7 @@ private fun TvRootDestination.toRoute(): String = when (this) {
     TvRootDestination.Home -> TvMainRoute.Home.route
     TvRootDestination.ForYou -> TvMainRoute.ForYou.route
     TvRootDestination.Calendar -> TvMainRoute.Calendar.route
+    TvRootDestination.LiveTv -> TvMainRoute.LiveTv.route
     is TvRootDestination.LibraryType -> when (type) {
         TvLibraryTabType.Movies -> TvMainRoute.Movies.route
         TvLibraryTabType.Series -> TvMainRoute.Series.route
