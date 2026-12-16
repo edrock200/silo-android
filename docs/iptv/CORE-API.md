@@ -337,3 +337,25 @@ requester, tab); `TvMainRoute.LiveTv` (`main/livetv`); `TvMainShell` (`hasLiveTv
 Calendar-style focus hand-off); `TvAppNavigation` (`TvIptvAppHost`, `tvIptvGraph`); `TvSettingsScreen` (enum entry +
 pane branch); `TvHomeScreen` (`TvIptvHomeLoaded`, `TvIptvHomeFrame` around the feed); `TvSearchScreen`
 (`rememberTvIptvSearch`, focus precedence, rows in the people slot).
+
+## Phone UI
+
+Package `org.siloserver.silo.android.ui.screens.livetv` (androidApp). Strings `fork_iptv_phone_*` (one block at the end
+of `strings_fork.xml`); the phone also reuses `fork_iptv_player_*`, `fork_iptv_rec_*` and `fork_iptv_remind_*`.
+
+| Piece | File | What |
+|---|---|---|
+| `phoneIptvGraph(navController)` | `IptvPhoneGraph.kt` | Registers `LIVE_TV` (the tab: `MainScreen(navController, Tab.LiveTv)`), `SETTINGS`, `ADD_SOURCE`, `SOURCE_SETTINGS`, `GROUP_EDITOR`, `CHANNEL_EDITOR`, `MOVIE_DETAIL`, `SERIES_DETAIL`. Players stay in `phoneIptvPlayerGraph`. |
+| `LiveTvTabScreen(navController, headerActions)` + `LiveTvViewModel` | `LiveTvTabScreen.kt`, `LiveTvViewModel.kt` | Header (title, Multiview, shared search/profile actions), sub-tab pills Guide · Channels · Favorites · Recordings · Movies · Series (the last two only when a source has them), group bar (All, Favorites, Recents, groups; "Show locked groups" with the PIN / "Lock groups"), empty states (reading, every source failed, no channels). VM created with `viewModel { }` (no Koin module change); reloads on `dataRevision`, `sources`, `parentalUnlocked`; now/next and guide rows only for rows on screen. |
+| Guide | `LiveTvGuide.kt`, `LiveTvModels.kt` | One `ScrollState` shared by the time header and every row (horizontal), `LazyColumn` rows (vertical) with the channel cell inside each row; one local day per page (day menu, Now, ±2 h), 4 dp per minute, only cells near the viewport composed, now line drawn over the rows. Calls `guideRowsShown` + `schedule` for visible rows (debounced), re-reads on `guideRevision`. Tap a programme → details sheet; tap a channel → live; long-press → favourite. Pure maths in `GuideLayout` / `GroupBarModel` (tested in `androidUnitTest/.../livetv/LiveTvModelsTest.kt`). |
+| Programme sheet | `LiveTvProgrammeSheet.kt` | Watch (live / catch-up from start), Watch from start, Record / Cancel recording, Record series (`SeriesRuleDialog`: new only, any channel, keep 0/1/3/5/10 → `IptvSeriesRules.create`), Remind toggle. The closed-app hint (`fork_iptv_rec_closedHint`) shows once per app run after a booking. |
+| Channels / Favorites / Recordings | `LiveTvChannels.kt`, `LiveTvRecordings.kt` | Rows with logo, number, now/next + progress, red dot from `IptvRecorder.state`, star. Favorites reorder with up/down. Recordings: scheduled/running (stop/cancel via `IptvRecorder.stop`), recorded (play, delete via `IptvRecorder.delete`), failed (reason), series rules (edit via `IptvSeriesRules.update`, delete). |
+| Movies / Series | `LiveTvVod.kt`, `IptvVodDetailScreens.kt` | Source pills, search, sort, category pills, Continue Watching (reads `IptvProgressMeta` keys), paged poster grid (`vodPage`, 60 per page). Movie detail: play/resume/from start, mark watched. Series detail: season pills, episodes with progress and watched toggle. |
+| Settings | `IptvSettingsScreen.kt`, `IptvSourceScreens.kt`, `IptvEditorScreens.kt` | Live TV page (sources with status and enable switch, reorder, add; IPTV PIN set/change/remove; show locked groups), Add source (M3U address / M3U file via `OpenDocument` + `importPlaylistFile` / Xtream with Test login; guide address list; advanced UA/referrer; progress after adding), source settings (every config field, status lines, account, refresh now / guide, editors, remove), group editor (hide, lock, up/down; movie/series tabs), channel editor (search, hide, rename, number, guide channel picker, shift). |
+| Logos | `IptvPhoneCommon.kt` | `iptvLogoModel(url)` / `IptvLogo(url, fallback, …)`: Coil `AsyncImage` with the app's default loader, initials as fallback. Switch this one function to `IptvImages` after the merge if the TV task created it. |
+| Hooks | `IptvPhoneHooks.kt` | `IptvPhoneHost(navController)` (reminder `openRequests` → live player when the source is the profile's, then `consumeOpenRequest`; `due` → dialog; `IptvPhoneNav` routes from Home/Search), `rememberShowLiveTvTab(onLiveTvTab)` (hasLiveTv, held for 4 s while on the tab at start), `rememberIptvHomeFavourites(homeLoading)` (also calls `homeLoaded()`), `LazyListScope.iptvFavouritesItem(...)` (`item(key = "iptvFavourites")`), `IptvSearchSection(query)` ("Channels" and "On TV" above the results; tap plays). |
+
+Upstream edits (all marked `// fork: IPTV`): `BottomNavBar.kt` (`Tab.LiveTv` + 2 icon imports), `MobileMediaTabs.kt`
+(`showLiveTv` parameter), `MainScreen.kt` (`rememberShowLiveTvTab`, `visibleMobileTabs(showLiveTv)`, `Tab.LiveTv` branch),
+`AppNavigation.kt` (`phoneIptvGraph`, `IptvPhoneHost`, Settings `onOpenLiveTv`, 1 import), `SettingsScreen.kt`
+(`onOpenLiveTv`, `matchesLiveTv`, the section item), `HomeScreen.kt` (2 lines + 1 import), `SearchScreen.kt` (1 line).
