@@ -123,6 +123,7 @@ fun TvHomeScreen(
         if (refreshAllowed) viewModel.runPendingRealtimeRefresh()
     }
 
+    org.siloserver.silo.tv.ui.screens.livetv.TvIptvHomeLoaded(loaded = !state.isLoading) // Fork: IPTV
     when {
         state.isLoading && state.sections.isEmpty() -> TvLoadingScreen(
             modifier = Modifier.background(MaterialTheme.colorScheme.background),
@@ -141,7 +142,8 @@ fun TvHomeScreen(
                 focusRequest = focusRequest,
                 onInitialContentFocus = onInitialContentFocus,
             )
-        else -> TvHomeContent(
+        // Fork: IPTV favourite channels above the feed.
+        else -> org.siloserver.silo.tv.ui.screens.livetv.TvIptvHomeFrame(onContentUpFallbackChanged) { iptvUpFallback -> TvHomeContent(
             sections = visibleSections,
             sectionsFullyResolved = state.sectionsFullyResolved,
             onItemClick = onItemClick,
@@ -156,14 +158,14 @@ fun TvHomeScreen(
             detailReturnCardFocusRequester = detailReturnCardFocusRequester,
             firstRowFocusRequester = firstRowFocusRequester,
             firstRowContainerFocusRequester = firstRowContainerFocusRequester,
-            onContentUpFallbackChanged = onContentUpFallbackChanged,
+            onContentUpFallbackChanged = iptvUpFallback,
             onCollectionClick = onCollectionClick,
             onSetWatched = viewModel::setWatched,
             onMarqueeTranslated = viewModel::refreshFromRealtime,
             onToggleFavorite = viewModel::toggleFavorite,
             onToggleWatchlist = viewModel::toggleWatchlist,
             onRemoveFromHome = viewModel::dismissFromHome,
-        )
+        ) }
     }
 }
 

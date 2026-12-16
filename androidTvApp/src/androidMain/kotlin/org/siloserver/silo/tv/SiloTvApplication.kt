@@ -51,7 +51,7 @@ class SiloTvApplication : Application(), Configuration.Provider, SingletonImageL
         org.siloserver.silo.common.i18n.EnglishText.install(this)
         val koinApp = startKoin {
             androidContext(this@SiloTvApplication)
-            modules(sharedModules() + playerModule + playerInfraModule + marqueeModule + watchPartyModule + adminModule + androidTvModule + diagnosticsModule)
+            modules(sharedModules() + playerModule + playerInfraModule + marqueeModule + watchPartyModule + adminModule + org.siloserver.silo.common.iptv.di.iptvModule + androidTvModule + diagnosticsModule)
         }
         DiagnosticsStartup.startCoordinator { koinApp.koin.get<DiagnosticsCoordinator>() }
         // Account-scoped preferences and local state: adopt pre-account values
@@ -79,6 +79,8 @@ class SiloTvApplication : Application(), Configuration.Provider, SingletonImageL
         }.onFailure {
             android.util.Log.w("SiloTvApplication", "HEVC level override binder init failed: ${it::class.simpleName}")
         }
+        // Fork: device-side IPTV (refresh scheduling, profile scope). Guarded.
+        org.siloserver.silo.common.iptv.di.startIptv(koinApp.koin, this)
         // Profile-verification recovery: clears a profile whose PIN token the
         // server stopped accepting (after an access change), including when
         // background work hits it first. Guarded — never load-bearing.
