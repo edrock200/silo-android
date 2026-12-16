@@ -1,5 +1,6 @@
 package org.siloserver.silo.tv.ui.screens.livetv.player
 
+import org.siloserver.silo.tv.ui.screens.livetv.claimIptvFocus
 import android.view.KeyEvent
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -39,7 +40,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
-import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -88,13 +88,11 @@ fun TvMultiviewScreen(
 
     IptvKeepScreenOn(state.tiles.any { it.channel != null })
     LaunchedEffect(Unit) {
-        withFrameNanos { }
-        runCatching { boxFocus[0].requestFocus() }
+        claimIptvFocus { boxFocus[0] }
     }
     LaunchedEffect(pickerFor) {
         if (pickerFor == null) {
-            withFrameNanos { }
-            runCatching { boxFocus[state.focusedIndex.coerceIn(0, state.tiles.size - 1)].requestFocus() }
+            claimIptvFocus { boxFocus[state.focusedIndex.coerceIn(0, state.tiles.size - 1)] }
         }
     }
 
@@ -283,8 +281,7 @@ private fun ChannelPicker(
     val listState = rememberLazyListState()
     val firstFocus = remember { FocusRequester() }
     LaunchedEffect(Unit) {
-        withFrameNanos { }
-        runCatching { firstFocus.requestFocus() }
+        claimIptvFocus { firstFocus }
     }
     LaunchedEffect(listState, shown) {
         snapshotFlow { listState.layoutInfo.visibleItemsInfo.map { it.index } }.collect { visible ->

@@ -1,5 +1,6 @@
 package org.siloserver.silo.tv.ui.screens.livetv
 
+import org.siloserver.silo.tv.ui.focus.claimFocusOrReport
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -100,7 +101,7 @@ fun TvIptvHomeFrame(
                 else -> {
                     val handled = feedFallback?.invoke(isRepeat) ?: focusManager.moveFocus(FocusDirection.Up)
                     if (!handled && currentShowStrip && !isRepeat) {
-                        runCatching { stripFocus.requestFocus() }.getOrDefault(false)
+                        stripFocus.claimFocusOrReport("iptv_home_strip", "up")
                     } else {
                         handled
                     }

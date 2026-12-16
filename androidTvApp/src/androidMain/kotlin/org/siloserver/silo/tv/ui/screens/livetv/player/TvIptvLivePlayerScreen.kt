@@ -1,5 +1,6 @@
 package org.siloserver.silo.tv.ui.screens.livetv.player
 
+import org.siloserver.silo.tv.ui.screens.livetv.claimIptvFocus
 import android.view.KeyEvent
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
@@ -51,7 +52,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
-import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
@@ -142,8 +142,7 @@ fun TvIptvLivePlayerScreen(
     }
     LaunchedEffect(overlay) {
         if (overlay == LiveOverlay.NONE) {
-            withFrameNanos { }
-            runCatching { rootFocus.requestFocus() }
+            claimIptvFocus { rootFocus }
         }
     }
 
@@ -499,8 +498,7 @@ private fun LiveControls(
 ) {
     val firstFocus = remember { FocusRequester() }
     LaunchedEffect(Unit) {
-        withFrameNanos { }
-        runCatching { firstFocus.requestFocus() }
+        claimIptvFocus { firstFocus }
     }
     Column(
         modifier = modifier
@@ -567,8 +565,8 @@ private fun MiniGuide(
     LaunchedEffect(Unit) {
         val index = state.currentIndex.coerceAtLeast(0)
         runCatching { listState.scrollToItem((index - 3).coerceAtLeast(0)) }
-        withFrameNanos { }
-        if (runCatching { currentFocus.requestFocus() }.isFailure) runCatching { firstAction.requestFocus() }
+        // The tuned channel's row, else (scrolled out of composition) the first action.
+        if (!claimIptvFocus(maxAttempts = 6) { currentFocus }) claimIptvFocus { firstAction }
     }
     LaunchedEffect(listState, channels) {
         snapshotFlow { listState.layoutInfo.visibleItemsInfo.map { it.index } }.collect { visible ->

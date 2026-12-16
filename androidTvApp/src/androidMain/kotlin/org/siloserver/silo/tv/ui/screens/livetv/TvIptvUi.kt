@@ -16,6 +16,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -28,6 +29,7 @@ import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -35,6 +37,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.tv.material3.ClickableSurfaceDefaults
 import androidx.tv.material3.ExperimentalTvMaterial3Api
+import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
 import coil3.compose.AsyncImage
@@ -43,6 +46,8 @@ import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import org.siloserver.silo.common.R as CommonR
 import org.siloserver.silo.common.iptv.IptvError
+import org.siloserver.silo.tv.ui.focus.TvObservedFocusResult
+import org.siloserver.silo.tv.ui.focus.requestFocusUntilObserved
 import org.siloserver.silo.tv.ui.theme.FocusedContainer
 import org.siloserver.silo.tv.ui.theme.FocusedContent
 
@@ -57,6 +62,30 @@ object TvIptvNav {
     fun open(route: String) {
         _requests.tryEmit(route)
     }
+}
+
+/**
+ * Secondary IPTV text (times, hints, now/next lines): the TV theme's readable
+ * small body style, never a hand-picked size under the 14sp metadata floor.
+ */
+internal val IptvSmallText: TextStyle
+    @Composable get() = MaterialTheme.typography.bodySmall
+
+/**
+ * Moves focus to [target] once its node is attached: frame-paced retries
+ * through the shared observed-focus policy ([requestFocusUntilObserved]), so a
+ * claim made before the target composed is retried instead of silently lost.
+ * True when focus landed.
+ */
+internal suspend fun claimIptvFocus(maxAttempts: Int = 30, target: () -> FocusRequester): Boolean {
+    var landed = false
+    val result = requestFocusUntilObserved(
+        maxAttempts = maxAttempts,
+        awaitAttempt = { withFrameNanos { } },
+        requestFocus = { target().requestFocus().also { landed = it } },
+        isFocused = { landed },
+    )
+    return result == TvObservedFocusResult.Focused
 }
 
 internal val IptvLiveRed = Color(0xFFE53935)

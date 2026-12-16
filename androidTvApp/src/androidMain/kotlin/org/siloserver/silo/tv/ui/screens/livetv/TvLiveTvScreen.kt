@@ -1,5 +1,6 @@
 package org.siloserver.silo.tv.ui.screens.livetv
 
+import org.siloserver.silo.tv.ui.focus.claimFocusOrReport
 import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -153,16 +154,15 @@ fun TvLiveTvScreen(
     fun focusHeader(): Boolean {
         val tabRequester = tabRequesters.getValue(tab)
         // The bar's first chip may be scrolled out of composition: then the sub-tab.
-        if (showBar && zone == LiveZone.Content && runCatching { barFirst.requestFocus() }.getOrDefault(false)) return true
-        return runCatching { tabRequester.requestFocus() }.getOrDefault(false)
+        if (showBar && zone == LiveZone.Content && barFirst.claimFocusOrReport("iptv_live_bar", "header")) return true
+        return tabRequester.claimFocusOrReport("iptv_live_subtab", "header")
     }
 
     // Shell hand-off: selecting the tab in the bar lands on the selected sub-tab.
     var lastFocusRequest by rememberSaveable { mutableIntStateOf(-1) }
     LaunchedEffect(refocusContent) {
         if (refocusContent == 0) return@LaunchedEffect
-        withFrameNanos { }
-        runCatching { contentRequester().requestFocus() }
+        claimIptvFocus { contentRequester() }
     }
     LaunchedEffect(focusRequest) {
         if (returnPending) {
