@@ -41,6 +41,7 @@ import androidx.compose.material.icons.automirrored.filled.Undo
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.outlined.ClosedCaption
 import androidx.compose.material.icons.outlined.Dns
+import androidx.compose.material.icons.outlined.LiveTv
 import androidx.compose.material.icons.outlined.MonitorHeart
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.SmartDisplay
@@ -404,6 +405,13 @@ internal enum class TvSettingsCategory(
         railDescription = CommonR.string.settings_rail_subtitles,
         blurb = CommonR.string.settings_blurb_subtitles,
         icon = Icons.Outlined.ClosedCaption,
+    ),
+    // Fork: IPTV sources, PIN and locked groups.
+    LiveTv(
+        title = CommonR.string.fork_iptv_tv_liveTv,
+        railDescription = CommonR.string.fork_iptv_tv_settingsRail,
+        blurb = CommonR.string.fork_iptv_tv_settingsBlurb,
+        icon = Icons.Outlined.LiveTv,
     ),
     Diagnostics(
         title = CommonR.string.settings_diagnostics,
@@ -980,6 +988,7 @@ private fun SettingsDetailPane(
                 onCancelTimedCapture = diagnosticsViewModel::cancelTimedCapture,
                 onReportSelected = onOpenDiagnosticsReport,
             )
+            TvSettingsCategory.LiveTv -> org.siloserver.silo.tv.ui.screens.livetv.TvIptvSettingsPane(detailFocusRequester)
             TvSettingsCategory.Server -> TvServerSettingsPane(
                 state = state,
                 firstFocusRequester = detailFocusRequester,
