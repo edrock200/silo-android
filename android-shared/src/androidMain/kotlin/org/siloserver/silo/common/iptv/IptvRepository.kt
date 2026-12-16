@@ -121,7 +121,7 @@ class IptvRepository(
     fun start() {
         if (started) return
         started = true
-        appScope.launch { scopeSource.scope.collect { onScope(it) } }
+        appScope.launch { scopeSource.scope.collect { guarded("scope change") { onScope(it) } } }
         appScope.launch {
             scheduler.events.collect { event ->
                 if (!event.running) {
@@ -137,6 +137,20 @@ class IptvRepository(
 
     /** Home finished its first load: automatic refreshes may start. */
     fun homeLoaded() = scheduler.homeLoaded()
+
+    /**
+     * Runs [block]; a database or Keystore failure is logged and swallowed so
+     * IPTV degrades to "no Live TV" instead of crashing the app.
+     */
+    private suspend inline fun guarded(what: String, block: () -> Unit) {
+        try {
+            block()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            IptvLog.w("$what failed (${IptvRedactor.describe(e)})")
+        }
+    }
 
     private suspend fun onScope(scope: IptvScope?) {
         _parentalUnlocked.value = false
@@ -155,14 +169,26 @@ class IptvRepository(
     suspend fun reloadSources() {
         sourcesLock.withLock {
             val scope = _scope.value
-            val list = if (scope == null) emptyList() else withContext(io) { store.sources(scope.key) }
+            val list = if (scope == null) {
+                emptyList()
+            } else {
+                try {
+                    withContext(io) { store.sources(scope.key) }
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    // An unreadable iptv.db: the profile shows no Live TV rather than crashing the app.
+                    IptvLog.w("sources not read (${IptvRedactor.describe(e)})")
+                    emptyList()
+                }
+            }
             _sources.value = list
             scheduler.watch(list.filter { it.enabled })
         }
         recomputeHasLiveTv()
     }
 
-    private suspend fun recomputeHasLiveTv() {
+    private suspend fun recomputeHasLiveTv() = guarded("live tv check") {
         val enabled = _sources.value.filter { it.enabled }
         val has = withContext(io) { enabled.any { store.channelCount(it.id) > 0 || scheduler.isRunning(it.id) } }
         _hasLiveTv.value = has
@@ -514,12 +540,14 @@ class IptvRepository(
     fun guideRowsShown(refs: List<IptvChannelRef>) {
         if (refs.isEmpty()) return
         appScope.launch(io) {
-            for ((sourceId, list) in refs.groupBy { it.sourceId }) {
-                val source = sourceOf(sourceId)?.takeIf { it.config.isXtream } ?: continue
-                val cache = warm()
-                val channels = if (cache != null) list.mapNotNull { cache.byRef[it]?.channel }
-                else store.channelsByIds(sourceId, list.map { it.channelId })
-                channels.forEach { fallback.ensure(source, it) }
+            guarded("guide rows") {
+                for ((sourceId, list) in refs.groupBy { it.sourceId }) {
+                    val source = sourceOf(sourceId)?.takeIf { it.config.isXtream } ?: continue
+                    val cache = warm()
+                    val channels = if (cache != null) list.mapNotNull { cache.byRef[it]?.channel }
+                    else store.channelsByIds(sourceId, list.map { it.channelId })
+                    channels.forEach { fallback.ensure(source, it) }
+                }
             }
         }
     }

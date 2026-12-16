@@ -1,6 +1,7 @@
 package org.siloserver.silo.common.iptv.di
 
 import android.content.Context
+import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -25,6 +26,13 @@ import org.siloserver.silo.common.iptv.sync.IptvRefreshWorker
 val IPTV_SCOPE = named("iptvScope")
 
 /**
+ * The last line of defence of [IPTV_SCOPE]: an exception nobody caught (an
+ * unreadable `iptv.db`, a Keystore failure) is logged instead of reaching the
+ * thread's uncaught-exception handler, which would crash the app at every start.
+ */
+val iptvExceptionHandler = CoroutineExceptionHandler { _, e -> IptvLog.w("background work failed (${IptvRedactor.describe(e)})") }
+
+/**
  * Fork: device-side IPTV (sources, guides, Live TV, VOD) for both apps. Needs
  * `TokenManager`, `ServerRegistry` and `IdentityTransitionBarrier` from the
  * app's modules. After `startKoin`, call [startIptv].
@@ -32,7 +40,7 @@ val IPTV_SCOPE = named("iptvScope")
 val iptvModule = module {
     includes(iptvPlayerModule)
     includes(iptvRecordingModule)
-    single<CoroutineScope>(IPTV_SCOPE) { CoroutineScope(SupervisorJob() + Dispatchers.Default) }
+    single<CoroutineScope>(IPTV_SCOPE) { CoroutineScope(SupervisorJob() + Dispatchers.Default + iptvExceptionHandler) }
     single<IptvSecretBox> { KeystoreIptvSecretBox() }
     single { IptvDatabase(androidContext()) }
     single { IptvStore(get(), get()) }
