@@ -11,6 +11,11 @@ This fork adds three features on top of upstream: **HEVC Level Override**
 release rebases those commits onto upstream `main` and ships optimized APKs
 for both apps.
 
+The fork also carries **device-side IPTV** (Live TV tab; `.claude/skills/iptv`). Its commits rebase
+like the rest; when a rebase conflicts in an IPTV hook (TvMainShell, TvTopMenuBar, BottomNavBar,
+MainScreen, AppNavigation, settings, Home/Search screens), keep upstream's change and re-add the one-line
+fork hook. Run the IPTV tests (`--tests 'org.siloserver.silo.common.iptv.*'`) with the usual suite.
+
 ## What the fork patch touches
 
 - `shared/.../model/settings/PlaybackSettingsKeys.kt`: `HevcLevelOverride`
