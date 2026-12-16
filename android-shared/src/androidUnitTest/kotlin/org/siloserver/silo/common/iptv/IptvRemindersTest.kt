@@ -27,6 +27,7 @@ import org.siloserver.silo.common.iptv.remind.IptvReminderEvents
 import org.siloserver.silo.common.iptv.remind.IptvReminderIntents
 import org.siloserver.silo.common.iptv.remind.IptvReminderScheduler
 import org.siloserver.silo.common.iptv.remind.IptvReminderSystem
+import org.siloserver.silo.common.iptv.remind.reminderBelongsToActiveProfile
 import org.siloserver.silo.common.iptv.store.IptvStore
 import org.siloserver.silo.common.iptv.sync.IptvHttp
 import org.siloserver.silo.common.iptv.sync.IptvRefreshScheduler
@@ -149,6 +150,33 @@ class IptvRemindersTest {
         withTimeout(5_000) { while (repo.sources.value.isNotEmpty()) delay(10) }
         reminders.sync()
         assertTrue(system.armed.isEmpty())
+    }
+
+    @Test
+    fun anotherProfilesAlarmsAreCancelledFromTheStoreAfterARestart(): Unit = runBlocking {
+        remind(start)
+        // A new process: the scheduler's memory is empty, but the system still holds profile A's alarm.
+        val system = FakeSystem(enabled = true)
+        val key = IptvReminderScheduler.keyOf(repo.reminders().single())
+        system.armed[key] = (start - IptvReminderScheduler.LEAD_SEC) * 1000
+        active.value = IptvScope("server-1", "account-1", "profile-b")
+        withTimeout(5_000) { while (repo.sources.value.isNotEmpty()) delay(10) }
+        scheduler(isTv = false, system).sync()
+        assertTrue(system.armed.isEmpty(), "profile A's alarm is cancelled while B is active")
+    }
+
+    @Test
+    fun aReminderAlarmShowsOnlyForTheActiveProfile(): Unit = runBlocking {
+        val mine = profile.key
+        var current: IptvScope? = profile
+        assertTrue(reminderBelongsToActiveProfile(mine, { current }, {}))
+        current = IptvScope("server-1", "account-1", "profile-b")
+        assertFalse(reminderBelongsToActiveProfile(mine, { current }, {}), "another profile is active")
+        // Process just started: the scope is read again; unknown means no notification.
+        current = null
+        assertFalse(reminderBelongsToActiveProfile(mine, { current }, {}))
+        assertTrue(reminderBelongsToActiveProfile(mine, { current }, { current = profile }))
+        assertFalse(reminderBelongsToActiveProfile(null, { profile }, {}), "the source is gone")
     }
 
     @Test

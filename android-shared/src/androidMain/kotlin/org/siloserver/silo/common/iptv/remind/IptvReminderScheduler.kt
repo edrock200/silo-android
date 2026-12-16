@@ -14,6 +14,7 @@ import android.net.Uri
 import android.os.Build
 import androidx.core.app.NotificationCompat
 import java.util.concurrent.ConcurrentHashMap
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -30,6 +31,8 @@ import org.siloserver.silo.common.iptv.IptvLog
 import org.siloserver.silo.common.iptv.IptvRedactor
 import org.siloserver.silo.common.iptv.IptvReminder
 import org.siloserver.silo.common.iptv.IptvRepository
+import org.siloserver.silo.common.iptv.IptvScope
+import org.siloserver.silo.common.iptv.IptvScopeProvider
 import org.siloserver.silo.common.iptv.store.IptvStore
 import org.siloserver.silo.common.player.TvModeDetector
 
@@ -78,6 +81,9 @@ class IptvReminderScheduler(
     private val lock = Mutex()
     private var started = false
 
+    /** The scope whose alarms the system holds (other profiles' alarms were cancelled for it). */
+    private var syncedScopeKey: String? = null
+
     @Synchronized
     fun start() {
         if (started) return
@@ -100,7 +106,19 @@ class IptvReminderScheduler(
 
     /** Arm the active profile's future reminders with the system; cancel the ones gone. Phone only. */
     suspend fun sync() = lock.withLock {
-        if (isTv || repository.scope.value == null) return@withLock
+        val scope = repository.scope.value
+        if (isTv || scope == null) return@withLock
+        if (scope.key != syncedScopeKey) {
+            // Alarms armed for another profile (before a switch, or by an earlier process whose
+            // in-memory list is gone) are cancelled from the store's rows.
+            val others = repository.remindersOutsideScope()
+            for (r in others) {
+                system.cancel(r)
+                armed.remove(keyOf(r))
+            }
+            if (others.isNotEmpty()) IptvLog.i("reminders of other profiles cancelled: ${others.size}")
+            syncedScopeKey = scope.key
+        }
         val list = if (system.notificationsEnabled) repository.reminders() else emptyList()
         val now = nowMs()
         val wanted = list.filter { (it.startSec - LEAD_SEC) * 1000 > now }.associateBy(::keyOf)
@@ -252,9 +270,31 @@ object IptvReminderNotifications {
 }
 
 /**
+ * Whether a reminder of a source in [sourceScopeKey] may be shown now: only
+ * for the active profile. [active] is the in-process scope; when it is not
+ * known yet (the alarm started the process) [reread] reads the persisted
+ * active server, account and profile the way [IptvScopeProvider] does. An
+ * unknown scope never shows (the reminder stays stored; that profile's tick
+ * shows it once it is active).
+ */
+internal suspend fun reminderBelongsToActiveProfile(
+    sourceScopeKey: String?,
+    active: () -> IptvScope?,
+    reread: suspend () -> Unit,
+): Boolean {
+    if (sourceScopeKey == null) return false
+    val known = active() ?: run {
+        runCatching { reread() }.onFailure { if (it is CancellationException) throw it }
+        active()
+    } ?: return false
+    return known.key == sourceScopeKey
+}
+
+/**
  * Shows a reminder when its alarm fires (phone; declared in the phone
- * manifest). The reminder must still be stored (removed ones are skipped);
- * it is removed once shown.
+ * manifest). The reminder must still be stored (removed ones are skipped)
+ * and belong to the active profile ([reminderBelongsToActiveProfile]); it is
+ * removed once shown.
  */
 class IptvReminderReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
@@ -269,6 +309,16 @@ class IptvReminderReceiver : BroadcastReceiver() {
                 val store = koin.get<IptvStore>()
                 val stored = store.reminders(sourceId).firstOrNull { it.channelId == channelId && it.startSec == startSec }
                     ?: return@launch
+                val provider = koin.getOrNull<IptvScopeProvider>()
+                val mine = reminderBelongsToActiveProfile(
+                    sourceScopeKey = store.source(sourceId)?.scopeKey,
+                    active = { koin.get<IptvRepository>().scope.value ?: provider?.scope?.value },
+                    reread = { provider?.refresh() },
+                )
+                if (!mine) {
+                    IptvLog.i("reminder of another profile not shown")
+                    return@launch
+                }
                 koin.get<IptvRepository>().removeReminder(sourceId, channelId, startSec)
                 if (stored.stopSec > System.currentTimeMillis() / 1000) {
                     withContext(Dispatchers.Main) { IptvReminderNotifications.show(app, stored) }

@@ -1195,6 +1195,16 @@ class IptvRepository(
         }.sortedBy { it.startSec }
     }
 
+    /**
+     * Future reminders of every **other** profile's sources on the device: a
+     * profile switch (or a restart into another profile) cancels their system
+     * alarms, which only the store still knows about.
+     */
+    suspend fun remindersOutsideScope(): List<IptvReminder> = withContext(io) {
+        val active = _scope.value?.key
+        store.allSources().filter { it.scopeKey != active }.flatMap { store.reminders(it.id) }
+    }
+
     /** Add or remove a reminder for a programme; true when it is now set. */
     suspend fun toggleReminder(sourceId: String, channelId: String, programme: IptvProgramme, channelName: String? = null): Boolean {
         val set = withContext(io) {
