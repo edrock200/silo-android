@@ -345,7 +345,7 @@ private fun TvGuideTimeHeader(viewStartSec: Long, gridWidth: Dp, dpPerSec: Dp) {
                 Text(
                     text = IptvGuideText.clock(slot),
                     color = IptvMuted,
-                    fontSize = 13.sp,
+                    style = IptvSmallText,
                     maxLines = 1,
                     modifier = Modifier
                         .align(Alignment.CenterStart)
@@ -388,12 +388,12 @@ private fun TvGuideRow(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            Text(channel.number, color = IptvMuted, fontSize = 13.sp, maxLines = 1, modifier = Modifier.width(34.dp))
+            Text(channel.number, color = IptvMuted, style = IptvSmallText, maxLines = 1, modifier = Modifier.width(34.dp))
             TvIptvChannelLogo(channel.channel.logo, "", 30.dp)
             Text(
                 channel.channel.name,
                 color = Color.White,
-                fontSize = 13.sp,
+                style = IptvSmallText,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f),
@@ -468,7 +468,7 @@ private fun TvGuideCellBox(
                 Text(
                     text = p?.title ?: if (loaded) stringResource(CommonR.string.fork_iptv_player_noGuide) else "",
                     color = if (p == null && !focused) IptvMuted.copy(alpha = 0.5f) else fg,
-                    fontSize = 13.sp,
+                    style = IptvSmallText,
                     fontWeight = if (p != null) FontWeight.SemiBold else FontWeight.Normal,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -478,7 +478,7 @@ private fun TvGuideCellBox(
                 Text(
                     text = IptvGuideText.span(p),
                     color = fg.copy(alpha = 0.7f),
-                    fontSize = 11.sp,
+                    style = IptvSmallText,
                     maxLines = 1,
                     overflow = TextOverflow.Clip,
                 )

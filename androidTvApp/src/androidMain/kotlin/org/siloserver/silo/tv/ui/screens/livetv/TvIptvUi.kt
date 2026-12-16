@@ -205,7 +205,7 @@ internal fun TvIptvChannelLogo(logo: String?, fallback: String, size: Dp, modifi
             Text(
                 text = fallback,
                 color = if (dark) FocusedContent.copy(alpha = 0.7f) else IptvMuted,
-                fontSize = 13.sp,
+                style = IptvSmallText,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )

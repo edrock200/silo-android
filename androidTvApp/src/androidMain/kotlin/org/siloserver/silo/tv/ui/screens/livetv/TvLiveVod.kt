@@ -303,7 +303,7 @@ internal fun TvIptvPosterCard(
                 if (!image.isNullOrBlank()) {
                     AsyncImage(model = image, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
                 } else {
-                    Text(title, color = IptvMuted, fontSize = 13.sp, modifier = Modifier.align(Alignment.Center).padding(8.dp), maxLines = 4)
+                    Text(title, color = IptvMuted, style = IptvSmallText, modifier = Modifier.align(Alignment.Center).padding(8.dp), maxLines = 4)
                 }
                 if (progress != null) {
                     TvIptvBar(progress, Color.White, Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(6.dp))
@@ -311,11 +311,11 @@ internal fun TvIptvPosterCard(
                 if (watched) {
                     Box(
                         Modifier.align(Alignment.TopEnd).padding(6.dp).background(Color.Black.copy(alpha = 0.6f), RoundedCornerShape(4.dp)).padding(horizontal = 5.dp, vertical = 1.dp),
-                    ) { Text("✓", color = Color.White, fontSize = 12.sp) }
+                    ) { Text("✓", color = Color.White, style = IptvSmallText) }
                 }
             }
         }
-        Text(title, color = Color.White, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        if (subtitle != null) Text(subtitle, color = IptvMuted, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(title, color = Color.White, style = IptvSmallText, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        if (subtitle != null) Text(subtitle, color = IptvMuted, style = IptvSmallText, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }

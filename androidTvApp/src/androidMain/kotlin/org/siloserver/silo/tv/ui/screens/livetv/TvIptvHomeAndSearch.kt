@@ -170,7 +170,7 @@ internal fun TvIptvChannelCard(
         Column(Modifier.weight(1f)) {
             Text(channel.channel.name, color = fg, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
             if (now != null) {
-                Text(now.title, color = fg.copy(alpha = 0.7f), fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(now.title, color = fg.copy(alpha = 0.7f), style = IptvSmallText, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 TvIptvBar(IptvGuideText.progress(now), fg, Modifier.fillMaxWidth().padding(top = 3.dp))
             }
         }
@@ -253,7 +253,7 @@ fun TvIptvSearchRows(results: TvIptvSearchResults, upFocusRequester: FocusReques
                             Text(
                                 "${tvGuideDayLabel(hit.programme.startSec)} ${IptvGuideText.clock(hit.programme.startSec)} · ${hit.channel.channel.name}",
                                 color = fg.copy(alpha = 0.7f),
-                                fontSize = 12.sp,
+                                style = IptvSmallText,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                             )

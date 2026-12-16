@@ -135,14 +135,14 @@ internal fun TvLiveChannelRow(
         TvIptvChannelLogo(channel.channel.logo, "", 38.dp, dark = focused)
         Column(Modifier.width(220.dp)) {
             Text(channel.channel.name, color = fg, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            channel.channel.group?.let { Text(it, color = muted, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+            channel.channel.group?.let { Text(it, color = muted, style = IptvSmallText, maxLines = 1, overflow = TextOverflow.Ellipsis) }
         }
         Column(Modifier.weight(1f)) {
             val now = nowNext?.now
             if (now != null) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(now.title, color = fg, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
-                    Text(IptvGuideText.span(now), color = muted, fontSize = 12.sp, maxLines = 1)
+                    Text(IptvGuideText.span(now), color = muted, style = IptvSmallText, maxLines = 1)
                 }
                 TvIptvBar(IptvGuideText.progress(now, nowSec), fg, Modifier.fillMaxWidth(0.8f).padding(vertical = 3.dp))
             }
@@ -150,13 +150,13 @@ internal fun TvLiveChannelRow(
                 Text(
                     "${IptvGuideText.clock(next.startSec)}  ${next.title}",
                     color = muted,
-                    fontSize = 12.sp,
+                    style = IptvSmallText,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
             }
         }
-        if (trailing != null) Text(trailing, color = muted, fontSize = 13.sp, maxLines = 1)
+        if (trailing != null) Text(trailing, color = muted, style = IptvSmallText, maxLines = 1)
         Box(Modifier.width(40.dp), contentAlignment = Alignment.CenterEnd) {
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                 if (recording) TvIptvRecBadge()

@@ -1,5 +1,6 @@
 package org.siloserver.silo.tv.ui.screens.livetv.player
 
+import org.siloserver.silo.tv.ui.screens.livetv.IptvSmallText
 import org.siloserver.silo.tv.ui.screens.livetv.claimIptvFocus
 import android.view.KeyEvent
 import androidx.activity.compose.BackHandler
@@ -138,7 +139,7 @@ fun TvMultiviewScreen(
                 Text(
                     stringResource(CommonR.string.fork_iptv_player_multiviewHintTv),
                     color = IptvDim,
-                    fontSize = 13.sp,
+                    style = IptvSmallText,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f),
@@ -234,12 +235,12 @@ private fun MultiviewBox(
                 Column(Modifier.align(Alignment.Center), horizontalAlignment = Alignment.CenterHorizontally) {
                     CircularProgressIndicator(color = Color.White, modifier = Modifier.size(28.dp))
                     if (tile.status == MultiviewTileStatus.RECONNECTING) {
-                        Text(stringResource(CommonR.string.fork_iptv_player_reconnecting), color = Color.White, fontSize = 13.sp)
+                        Text(stringResource(CommonR.string.fork_iptv_player_reconnecting), color = Color.White, style = IptvSmallText)
                     }
                 }
             tile.status == MultiviewTileStatus.FAILED -> Column(Modifier.align(Alignment.Center), horizontalAlignment = Alignment.CenterHorizontally) {
                 Text(stringResource(CommonR.string.fork_iptv_player_multiviewNotPlaying), color = Color.White, fontSize = 15.sp)
-                Text(stringResource(CommonR.string.fork_iptv_player_tryAgain), color = IptvDim, fontSize = 13.sp)
+                Text(stringResource(CommonR.string.fork_iptv_player_tryAgain), color = IptvDim, style = IptvSmallText)
             }
             else -> Unit
         }
@@ -256,7 +257,7 @@ private fun MultiviewBox(
                     Icon(Icons.AutoMirrored.Filled.VolumeUp, contentDescription = null, tint = Color.White, modifier = Modifier.size(16.dp))
                     Spacer(Modifier.width(6.dp))
                 }
-                Text("${ch.number}  ${ch.channel.name}", color = Color.White, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text("${ch.number}  ${ch.channel.name}", color = Color.White, style = IptvSmallText, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
     }
@@ -323,7 +324,7 @@ private fun ChannelPicker(
                     Column(Modifier.weight(1f)) {
                         Text(channel.channel.name, color = Color.White, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         nowNext[channel.ref]?.now?.let {
-                            Text(it.title, color = IptvDim, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(it.title, color = IptvDim, style = IptvSmallText, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
                     }
                 }

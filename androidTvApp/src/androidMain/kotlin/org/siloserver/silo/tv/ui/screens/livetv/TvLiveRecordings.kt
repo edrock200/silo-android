@@ -130,11 +130,11 @@ internal fun TvLiveRecordings(
                                 r.channelName?.let { append(" · ").append(it) }
                                 if (bytes > 0) append(" · ").append(Formatter.formatShortFileSize(context, bytes))
                             }
-                            Text(line, color = fg.copy(alpha = 0.65f), fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(line, color = fg.copy(alpha = 0.65f), style = IptvSmallText, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
                         if (r.state == IptvRecordingState.FAILED) {
                             IptvRecorder.errorText(r.error)?.let {
-                                Text(stringResource(it), color = fg.copy(alpha = 0.7f), fontSize = 12.sp, maxLines = 2, modifier = Modifier.fillMaxWidth(0.35f))
+                                Text(stringResource(it), color = fg.copy(alpha = 0.7f), style = IptvSmallText, maxLines = 2, modifier = Modifier.fillMaxWidth(0.35f))
                             }
                         }
                     }
@@ -149,7 +149,7 @@ internal fun TvLiveRecordings(
                         val fg = if (focused) FocusedContent else Color.White
                         Column(Modifier.weight(1f)) {
                             Text(rule.title, color = fg, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            Text(ruleSummary(rule), color = fg.copy(alpha = 0.65f), fontSize = 13.sp, maxLines = 1)
+                            Text(ruleSummary(rule), color = fg.copy(alpha = 0.65f), style = IptvSmallText, maxLines = 1)
                         }
                     }
                 }

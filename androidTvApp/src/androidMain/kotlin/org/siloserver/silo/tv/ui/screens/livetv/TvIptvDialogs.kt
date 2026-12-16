@@ -283,7 +283,7 @@ internal fun TvIptvProgrammeDialog(
                 .joinToString(" · ")
             if (episode.isNotBlank()) Text(episode, color = Color.White, fontSize = 15.sp)
             val facts = listOfNotNull(programme.category, programme.year?.toString(), programme.rating).joinToString(" · ")
-            if (facts.isNotBlank()) Text(facts, color = IptvMuted, fontSize = 13.sp)
+            if (facts.isNotBlank()) Text(facts, color = IptvMuted, style = IptvSmallText)
             programme.description?.takeIf { it.isNotBlank() }?.let {
                 Text(it, color = Color.White.copy(alpha = 0.85f), fontSize = 14.sp, lineHeight = 19.sp)
             }

@@ -1,5 +1,6 @@
 package org.siloserver.silo.tv.ui.screens.livetv.player
 
+import org.siloserver.silo.tv.ui.screens.livetv.IptvSmallText
 import org.siloserver.silo.tv.ui.screens.livetv.claimIptvFocus
 import android.view.KeyEvent
 import android.widget.Toast
@@ -437,7 +438,7 @@ private fun LiveLabel(state: IptvLiveUiState, timeline: IptvLiveTimeline?) {
         Text(
             stringResource(CommonR.string.fork_iptv_player_live),
             color = Color.White,
-            fontSize = 13.sp,
+            style = IptvSmallText,
             fontWeight = FontWeight.Bold,
             modifier = Modifier
                 .background(IptvAccent, RoundedCornerShape(4.dp))
@@ -452,11 +453,11 @@ private fun SeekBar(timeline: IptvLiveTimeline) {
         TvIptvProgress(timeline.positionFraction, Modifier.fillMaxWidth(), color = IptvAccent)
         Spacer(Modifier.height(4.dp))
         Row(Modifier.fillMaxWidth()) {
-            Text(IptvGuideText.clock(timeline.windowStartEpochMs / 1000), color = IptvDim, fontSize = 13.sp)
+            Text(IptvGuideText.clock(timeline.windowStartEpochMs / 1000), color = IptvDim, style = IptvSmallText)
             Spacer(Modifier.weight(1f))
-            Text(IptvGuideText.clock(timeline.positionEpochMs / 1000), color = Color.White, fontSize = 13.sp)
+            Text(IptvGuideText.clock(timeline.positionEpochMs / 1000), color = Color.White, style = IptvSmallText)
             Spacer(Modifier.weight(1f))
-            Text(IptvGuideText.clock(timeline.windowEndEpochMs / 1000), color = IptvDim, fontSize = 13.sp)
+            Text(IptvGuideText.clock(timeline.windowEndEpochMs / 1000), color = IptvDim, style = IptvSmallText)
         }
     }
 }

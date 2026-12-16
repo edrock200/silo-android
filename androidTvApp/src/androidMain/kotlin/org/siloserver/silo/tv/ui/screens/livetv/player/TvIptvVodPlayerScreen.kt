@@ -1,5 +1,6 @@
 package org.siloserver.silo.tv.ui.screens.livetv.player
 
+import org.siloserver.silo.tv.ui.screens.livetv.IptvSmallText
 import org.siloserver.silo.tv.ui.screens.livetv.claimIptvFocus
 import android.view.KeyEvent
 import androidx.activity.compose.BackHandler
@@ -196,9 +197,9 @@ fun TvIptvVodPlayerScreen(
                 TvIptvProgress(if (duration > 0) position.toFloat() / duration else 0f, Modifier.fillMaxWidth(), color = IptvAccent)
                 Spacer(Modifier.height(4.dp))
                 Row(Modifier.fillMaxWidth()) {
-                    Text(IptvGuideText.duration(position), color = Color.White, fontSize = 13.sp)
+                    Text(IptvGuideText.duration(position), color = Color.White, style = IptvSmallText)
                     Spacer(Modifier.weight(1f))
-                    Text(IptvGuideText.duration(duration), color = IptvDim, fontSize = 13.sp)
+                    Text(IptvGuideText.duration(duration), color = IptvDim, style = IptvSmallText)
                 }
                 Spacer(Modifier.height(16.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {

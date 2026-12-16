@@ -384,9 +384,9 @@ fun TvLiveTvScreen(
                 }
             }
             if (tab == TvLiveTab.Favorites && state.favorites.isNotEmpty()) {
-                Text(stringResource(CommonR.string.fork_iptv_tv_favoritesHint), color = IptvMuted, fontSize = 12.sp, modifier = Modifier.padding(vertical = 6.dp))
+                Text(stringResource(CommonR.string.fork_iptv_tv_favoritesHint), color = IptvMuted, style = IptvSmallText, modifier = Modifier.padding(vertical = 6.dp))
             } else if (tab == TvLiveTab.Guide || tab == TvLiveTab.Channels) {
-                Text(stringResource(CommonR.string.fork_iptv_tv_guideHint), color = IptvMuted, fontSize = 12.sp, modifier = Modifier.padding(vertical = 6.dp))
+                Text(stringResource(CommonR.string.fork_iptv_tv_guideHint), color = IptvMuted, style = IptvSmallText, modifier = Modifier.padding(vertical = 6.dp))
             }
         }
     }

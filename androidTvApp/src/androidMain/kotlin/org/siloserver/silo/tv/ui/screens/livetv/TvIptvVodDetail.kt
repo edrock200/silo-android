@@ -224,14 +224,14 @@ fun TvIptvSeriesDetailScreen(sourceId: String, itemId: String, onClose: () -> Un
                                     if (p != null && !p.watched && p.durationMs > 0) {
                                         TvIptvBar(p.positionMs.toFloat() / p.durationMs, fg, Modifier.fillMaxWidth(0.5f).padding(top = 4.dp))
                                     } else {
-                                        e.durationMs?.let { Text(IptvGuideText.duration(it), color = fg.copy(alpha = 0.6f), fontSize = 12.sp) }
+                                        e.durationMs?.let { Text(IptvGuideText.duration(it), color = fg.copy(alpha = 0.6f), style = IptvSmallText) }
                                     }
                                 }
                                 if (e.progress?.watched == true) Icon(Icons.Filled.CheckCircle, contentDescription = null, tint = fg)
                             }
                         }
                     }
-                    Text(stringResource(CommonR.string.fork_iptv_tv_episodeHint), color = IptvMuted, fontSize = 12.sp)
+                    Text(stringResource(CommonR.string.fork_iptv_tv_episodeHint), color = IptvMuted, style = IptvSmallText)
                 }
             }
         }
@@ -286,7 +286,7 @@ private fun TvIptvDetailLayout(
                 Text(title, color = Color.White, fontSize = 30.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 if (facts.isNotBlank()) Text(facts, color = IptvMuted, fontSize = 15.sp)
                 plot?.takeIf { it.isNotBlank() }?.let { Text(it, color = Color.White.copy(alpha = 0.85f), fontSize = 15.sp, lineHeight = 21.sp, maxLines = 5, overflow = TextOverflow.Ellipsis) }
-                extra.forEach { Text(it, color = IptvMuted, fontSize = 13.sp, maxLines = 2, overflow = TextOverflow.Ellipsis) }
+                extra.forEach { Text(it, color = IptvMuted, style = IptvSmallText, maxLines = 2, overflow = TextOverflow.Ellipsis) }
                 Box(Modifier.padding(top = 8.dp)) { actions() }
             }
         }
