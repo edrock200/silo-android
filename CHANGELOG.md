@@ -6,6 +6,42 @@ button, live AI subtitles, and an admin console. Fork builds use the upstream pu
 APKs are on the
 [`apk-builds`](https://github.com/edrock200/silo-android/tree/apk-builds) branch.
 
+## 1.2.0-hevc (build 88) — 2026-12-16
+
+Based on upstream `main` at `18a329c7e` (public version 1.2.0, tester build
+`v1.2.0-beta.33`). Fork changes are carried over. Signed with the same key as
+build 46. The admin spec is unchanged.
+
+### New in the fork: Live TV (IPTV) on phone and TV
+
+- Add your own IPTV source in **Settings → Live TV**: an M3U playlist address
+  (or a playlist file on phones) or an Xtream Codes login, plus optional
+  XMLTV guide addresses. Sources belong to the Silo profile that adds them
+  and stay on the device; nothing is sent to your Silo server.
+- A **Live TV** tab appears once a profile has a source: a guide grid,
+  channel lists with groups, Favorites, Recents, Recordings, and the
+  provider's Movies and Series when it offers them.
+- Live player: change channels with Up/Down or Channel ±, type a channel
+  number, jump back to the last channel, an info banner and a mini guide.
+  Catch-up channels let you watch past programmes and start the current one
+  from the beginning.
+- Watch two or four channels at once (multiview); the selected one plays
+  sound.
+- Record a programme or a whole series (new episodes only, any channel,
+  keep the last N), and set reminders (a notification on phones, a pop-up on
+  TV). Recordings run while Silo is open or in the background; a recording
+  due while Silo is closed is marked missed.
+- Hide, rename, renumber and re-map channels and groups; lock groups behind
+  an IPTV PIN.
+- Favourite channels on Home, and channels and programmes in search.
+- First release: not yet tried with many providers or devices. Please report
+  playlists, guides or remotes that don't work.
+
+### Upstream changes since the previous build
+
+- fix(tv): hand control back to the TV when Back leaves a phone-controlled title (#567)
+- perf(player): read remote Direct Play files in parallel on Android (#1239)
+
 ## 1.2.0-hevc (build 87) — 2026-12-16
 
 Based on upstream `main` at `090915d1b` (public version 1.2.0, tester build
