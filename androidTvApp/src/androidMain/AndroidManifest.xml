@@ -33,6 +33,12 @@
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
+    <!-- Fork: IPTV recordings run in a dataSync foreground service. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
+    <!-- Fork: IPTV recordings. An exact alarm is the only way Android 12+ lets the app start its recording
+         service from the background shortly before a recording; special access, no runtime prompt. Without
+         it the service is held for longer instead. -->
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
     <!--
         Fork: voice typing in Search. Some Android TV keyboards only listen
@@ -150,6 +156,15 @@
                 android:value="androidx.startup"
                 tools:node="remove" />
         </provider>
+        <!-- Fork: IPTV recordings keep the process alive in the background (dataSync). -->
+        <service
+            android:name="org.siloserver.silo.common.iptv.record.IptvRecordingService"
+            android:exported="false"
+            android:foregroundServiceType="dataSync" />
+        <!-- Fork: wakes the app shortly before an IPTV recording (exact alarm; starts the service above). -->
+        <receiver
+            android:name="org.siloserver.silo.common.iptv.record.IptvRecordingAlarmReceiver"
+            android:exported="false" />
         <!-- Fork: plays YouTube trailers in-app (no YouTube profile picker). -->
         <activity
             android:name="org.siloserver.silo.common.ui.YoutubeTrailerActivity"

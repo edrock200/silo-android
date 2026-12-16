@@ -101,6 +101,7 @@ fun SettingsScreen(
     onNavigateToHistory: () -> Unit = {},
     onNavigateToCollections: () -> Unit = {},
     onNavigateToDiagnostics: () -> Unit = {},
+    onOpenLiveTv: () -> Unit = {}, // fork: IPTV
     viewModel: SettingsViewModel = koinViewModel(),
     diagnosticsViewModel: DiagnosticsViewModel = koinViewModel(),
     signInViewModel: SignInSettingsViewModel = koinViewModel(),
@@ -153,11 +154,12 @@ fun SettingsScreen(
     val matchesExperimental = search.matches(*searchTerms(CommonR.string.settings_search_terms_experimental, "experimental", "beta", "testing", "audiobooks", "navigation", "watch party", "party"))
     val matchesAbout = search.matches(*searchTerms(CommonR.string.settings_search_terms_about, "about", "version", "privacy", "policy", "information"), versionLabel)
     val matchesSignOut = search.matches(*searchTerms(CommonR.string.settings_search_terms_signOut, "sign out", "account"))
+    val matchesLiveTv = search.matches(*org.siloserver.silo.android.ui.screens.livetv.liveTvSettingsSearchTerms()) // fork: IPTV
 
     val hasResults = matchesInterface || matchesNotifications || matchesProfileSelection || matchesPlayback || matchesSubtitles ||
         matchesDownloads || matchesWatchlist || matchesFavorites || matchesHistory || matchesCollections ||
         showDiagnostics || matchesServer || matchesPairDevice || matchesExperimental ||
-        matchesAbout || matchesSignOut || matchesSignIn
+        matchesAbout || matchesSignOut || matchesSignIn || matchesLiveTv
 
     Scaffold(
         topBar = {
@@ -249,6 +251,8 @@ fun SettingsScreen(
                     }
                 }
             }
+
+            if (matchesLiveTv) item(key = "liveTv") { org.siloserver.silo.android.ui.screens.livetv.LiveTvSettingsOverviewSection(onOpenLiveTv) } // fork: IPTV
 
             if (matchesPlayback || matchesSubtitles || matchesDownloads) {
                 item(key = "playback") {

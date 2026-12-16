@@ -423,6 +423,9 @@ sealed class TvMainRoute(val route: String) {
     /** Upcoming releases by week — opened from the profile menu. */
     data object Calendar : TvMainRoute("main/calendar")
 
+    /** Fork: the Live TV tab (IPTV). */
+    data object LiveTv : TvMainRoute("main/livetv")
+
     /** Global cross-library catalog browse — opened from Settings. */
     data object Browse : TvMainRoute("main/browse")
 
