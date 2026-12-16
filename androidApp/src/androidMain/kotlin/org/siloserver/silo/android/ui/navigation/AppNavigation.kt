@@ -72,6 +72,7 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navDeepLink
 import androidx.navigation.navArgument
+import org.siloserver.silo.android.ui.screens.livetv.player.phoneIptvPlayerGraph
 import kotlinx.coroutines.flow.map
 import org.siloserver.silo.android.cast.GoogleCastMiniBar
 import org.siloserver.silo.android.cast.SiloCastController
@@ -2378,6 +2379,7 @@ fun AppNavigation(
                 },
             )
         }
+        phoneIptvPlayerGraph(navController)
         composable(Route.Calendar.route) {
             MainScreen(navController, Tab.Calendar)
         }

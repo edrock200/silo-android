@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -154,7 +153,7 @@ fun TvMultiviewScreen(
                 verticalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterVertically),
             ) {
                 rows.forEach { row ->
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth().weight(1f)) {
                         row.forEach { index ->
                             val tile = state.tiles.getOrNull(index) ?: MultiviewTileState()
                             MultiviewBox(
@@ -169,7 +168,7 @@ fun TvMultiviewScreen(
                                     else pickerFor = index
                                 },
                                 onLongClick = { pickerFor = index },
-                                modifier = Modifier.weight(1f).aspectRatio(16f / 9f),
+                                modifier = Modifier.weight(1f).fillMaxHeight(),
                             )
                         }
                     }
