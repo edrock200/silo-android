@@ -5,6 +5,7 @@ import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 import org.koin.android.ext.koin.androidContext
 import org.koin.core.Koin
 import org.koin.core.qualifier.named
@@ -53,7 +54,8 @@ val iptvModule = module {
 
 /**
  * Start IPTV after Koin: follow the active profile, start the late refresh
- * scheduler and schedule the 6-hourly background refresh. Safe to call once
+ * scheduler and schedule the 6-hourly background refresh (only when the
+ * device has a source; cancelled otherwise). Safe to call once
  * per process; failures are logged, never thrown.
  */
 fun startIptv(koin: Koin, context: Context) {
@@ -62,6 +64,16 @@ fun startIptv(koin: Koin, context: Context) {
         koin.get<IptvScopeProvider>().start(scope)
         koin.get<IptvRepository>().start()
         startIptvRecording(koin, context)
-        IptvRefreshWorker.schedule(context)
+        // The 6-hourly refresh only while the device has a source (any profile); otherwise make sure it is gone.
+        val store = koin.get<IptvStore>()
+        scope.launch(Dispatchers.IO) {
+            val count = try {
+                store.sourceCount()
+            } catch (e: Exception) {
+                IptvLog.w("sources not counted (${IptvRedactor.describe(e)})")
+                return@launch
+            }
+            IptvRefreshWorker.setScheduled(context, count > 0)
+        }
     }.onFailure { IptvLog.w("not started (${IptvRedactor.describe(it)})") }
 }

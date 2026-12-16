@@ -37,6 +37,7 @@ class IptvRepositoryTest {
     private val scopeA = IptvScope("server-1", "account-1", "profile-a")
     private val scopeB = IptvScope("server-1", "account-1", "profile-b")
     private val active = MutableStateFlow<IptvScope?>(scopeA)
+    private val backgroundRefresh = java.util.concurrent.CopyOnWriteArrayList<Boolean>()
 
     @BeforeTest
     fun setUp() {
@@ -55,6 +56,7 @@ class IptvRepositoryTest {
             http = http,
             appScope = scope,
             nowMs = { server.nowMs },
+            backgroundRefresh = { _, on -> backgroundRefresh += on },
         )
         repo.start()
         awaitScope(scopeA)
@@ -98,6 +100,23 @@ class IptvRepositoryTest {
         active.value = scopeA
         awaitScope(scopeA)
         assertEquals(6, repo.shownChannels().size)
+    }
+
+    @Test
+    fun backgroundRefreshRunsOnlyWhileTheDeviceHasASource(): Unit = runBlocking {
+        val a = (repo.addSource(m3uConfig(), refresh = false) as IptvResult.Ok).value
+        assertEquals(listOf(true), backgroundRefresh.toList())
+        active.value = scopeB
+        awaitScope(scopeB)
+        val b = (repo.addSource(m3uConfig(), refresh = false) as IptvResult.Ok).value
+        active.value = scopeA
+        awaitScope(scopeA)
+        repo.removeSource(a.id)
+        assertEquals(listOf(true, true), backgroundRefresh.toList(), "profile B still has a source")
+        active.value = scopeB
+        awaitScope(scopeB)
+        repo.removeSource(b.id)
+        assertEquals(listOf(true, true, false), backgroundRefresh.toList(), "the last source went: cancelled")
     }
 
     @Test

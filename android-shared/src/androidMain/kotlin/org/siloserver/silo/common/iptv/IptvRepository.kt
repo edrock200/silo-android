@@ -39,6 +39,7 @@ import org.siloserver.silo.common.iptv.sync.IptvGuideFallback
 import org.siloserver.silo.common.iptv.sync.IptvHttp
 import org.siloserver.silo.common.iptv.sync.IptvMetaKeys
 import org.siloserver.silo.common.iptv.sync.IptvRefreshScheduler
+import org.siloserver.silo.common.iptv.sync.IptvRefreshWorker
 import org.siloserver.silo.common.iptv.xtream.XtreamAccount
 import org.siloserver.silo.common.iptv.xtream.XtreamApi
 import org.siloserver.silo.common.iptv.xtream.XtreamAuthException
@@ -69,6 +70,8 @@ class IptvRepository(
     val playlistDir: File = File(context.filesDir, "iptv_playlists"),
     /** Where the recorder writes (`<id>.ts`). */
     val recordingsDir: File = File(context.filesDir, "iptv_recordings"),
+    /** Schedules (true) or cancels (false) the periodic background refresh ([IptvRefreshWorker.setScheduled]). */
+    private val backgroundRefresh: (Context, Boolean) -> Unit = IptvRefreshWorker::setScheduled,
 ) {
     private val json = Json { ignoreUnknownKeys = true; explicitNulls = false }
 
@@ -220,6 +223,7 @@ class IptvRepository(
         IptvRedactor.registerAll(source.config)
         withContext(io) { store.putSource(source) }
         IptvLog.i("source added type=${config.type}")
+        backgroundRefresh(context, true)
         reloadSources()
         bump()
         if (refresh) {
@@ -299,6 +303,9 @@ class IptvRepository(
         shownCache = null
         reloadSources()
         bump()
+        // The last source of the device (any profile) gone: no more background refreshes.
+        val left = runCatching { withContext(io) { store.sourceCount() } }.getOrDefault(1)
+        if (left == 0) backgroundRefresh(context, false)
     }
 
     suspend fun setEnabled(sourceId: String, enabled: Boolean) {

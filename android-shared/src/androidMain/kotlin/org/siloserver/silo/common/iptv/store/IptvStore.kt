@@ -206,6 +206,9 @@ open class IptvStore(private val database: IptvDatabase, private val secretBox: 
     /** Every source of every scope (background refresh). */
     fun allSources(): List<IptvSource> = readSources("SELECT * FROM sources ORDER BY scope, sort_index", null)
 
+    /** How many sources the device has, every profile counted (the background refresh runs while there are any). */
+    fun sourceCount(): Int = count("SELECT COUNT(*) FROM sources")
+
     fun source(id: String): IptvSource? = readSources("SELECT * FROM sources WHERE id = ?", arrayOf(id)).firstOrNull()
 
     fun setSourceEnabled(id: String, enabled: Boolean) = exec("UPDATE sources SET enabled = ? WHERE id = ?", enabled, id)
