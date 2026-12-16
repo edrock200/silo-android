@@ -69,23 +69,32 @@ unless this file says otherwise.
 
 ## Core API (what the UI and player use)
 
-`IptvRepository` (Koin singleton) is the only entry point for screens:
+`IptvRepository` (Koin singleton) is the only entry point for screens. The precise signatures are in
+[CORE-API.md](CORE-API.md); the summary below reflects the code as built:
 
 - `sources: StateFlow<List<IptvSource>>` (active scope), `hasLiveTv: StateFlow<Boolean>` (≥1 enabled source
   with ≥1 channel, or a refresh in progress for a new source) — drives the tab.
-- `addSource(config)`, `updateSource(id, config)`, `removeSource(id)`, `setEnabled(id, on)`,
-  `refresh(id, kind)`, `status(id): StateFlow<IptvRefreshStatus>`, `testXtreamLogin(...)`.
-- Live: `groups()`, `shownChannels(): List<IptvShownChannel>` (numbered, hidden/locked removed, cached per
-  data/parental revision), `channel(id)`, `nowNext(channelIds)`, `schedule(channelIds, from, to)`,
+- `addSource(config)`, `updateSource(id, config)`, `removeSource(id)`, `setEnabled(id, on)`, `reorderSources`,
+  `importPlaylistFile(uri)`, `refresh(id, kind)` (fire and forget) / `refreshAndWait(id, kind)`,
+  `status(id): StateFlow<IptvRefreshStatus>`, `testXtreamLogin(...)`.
+- Channels are addressed by `IptvChannelRef(sourceId, channelId)` (ids are unique per source only).
+  Live: `groups()`, `shownChannels()` — one list across the profile's enabled sources (source order, group
+  order, playlist order), numbered across the list, hidden/locked removed, cached per data/parental revision —
+  `channel(sourceId, id)`, `nowNext(refs)`, `schedule(refs?, fromSec, toSec)`, `guideRowsShown(refs)`,
   `searchChannels(q)`, `searchProgrammes(q)`, favourites (list, toggle, reorder), recents.
+- **Programme times are epoch seconds** (`IptvProgramme.startSec/stopSec`); everything else is epoch ms.
 - Editors: group overrides (hide, order, lock), channel overrides (hide, name, number, guide id, shift).
-- VOD: `vodCategories(kind)`, `vodPage(kind, categoryId, sort, offset, limit)`, `movie(id)`, `series(id)`,
-  `episodes(seriesId)`, progress (`saveProgress`, `continueWatching`, watched ≥ 90 %).
-- Playback: `liveStream(channelId, atEpochMs?) : IptvStreamRequest(url, headers, isLive, catchupWindow)`,
-  `vodStream(itemId)`.
-- Recording: `recordings`, `scheduleRecording(channelId, programme)`, rules (create/edit/delete),
-  `cancel/delete`. Reminders: `reminders`, `toggleReminder(channelId, programme)`.
-- `dataRevision: StateFlow<Long>` bumped after every refresh or user change; screens reload on it.
+- Parental: `setParentalPin`, `unlockParental(pin)`, `lockParental()`, `parentalUnlocked`.
+- VOD: `vodCategories(sourceId, kind)`, `vodPage(sourceId, kind, categoryId, sort, …)`, `movie(sourceId, id)`,
+  `series(sourceId, id)`, `episodes(sourceId, seriesId)`, progress (`saveProgress`, `continueWatching`, watched ≥ 90 %).
+- Playback: `liveStream(sourceId, channelId, atEpochMs?) : IptvResult<IptvStreamRequest(url, headers, isLive,
+  catchup)>`, `catchupUrl(...)`, `vodStream(sourceId, itemId)`, `recordingStream(id)`, `recordingTarget(...)`.
+- Recording (data only): `recordings`, `scheduleRecording(sourceId, channelId, programme)`, `putRecording`,
+  `cancelRecording`/`deleteRecording`, rules (`newRule`, `saveRule`, `deleteRule`), `programmesTitled`.
+  Reminders: `reminders`, `toggleReminder(sourceId, channelId, programme)`.
+- `dataRevision: StateFlow<Long>` bumped after every refresh or user change; `guideRevision` when per-channel
+  guide rows arrive; screens reload on them.
+- Failures are typed: `IptvResult<T>` / `IptvError` (UI maps to `fork_iptv_*` strings).
 
 Ids: as Plezilo (`iptv_ids.dart`): channels `x<stream_id>` (Xtream) or `sha1(group,name,tvg-id)[:16]` (M3U,
 `~2` for duplicates); VOD `m<id>`, series `s<id>`, episodes `e<series>.<ep>`, recordings by uuid.
@@ -140,7 +149,7 @@ same mini guide.
 ## Parental lock
 
 Groups can be locked per source. Locked groups are hidden until unlocked with the **IPTV PIN** (set in Live TV
-settings, per profile, stored as PBKDF2 hash in the encrypted source scope prefs). Unlock lasts until the app
+settings, per profile, stored as a salted PBKDF2 hash in `iptv.db` `scope_meta`, encrypted with `IptvSecretBox`). Unlock lasts until the app
 restarts or the profile switches.
 
 ## Testing

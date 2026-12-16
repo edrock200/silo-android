@@ -1,0 +1,194 @@
+# IPTV core API (for the UI, player and recording tasks)
+
+Package root `org.siloserver.silo.common.iptv` (android-shared). Everything here is per **active Silo profile**;
+nothing goes to the Silo server. Screens use only `IptvRepository` (Koin singleton) plus the model classes;
+the store, sync and Xtream classes are internal plumbing (listed at the end for the recorder and tests).
+
+Conventions:
+
+- **Programme times are epoch SECONDS** (`startSec`, `stopSec`, `fromSec`, `toSec`), as XMLTV. Everything
+  else is epoch **milliseconds** (`…Ms`, `atEpochMs`, `updatedAtMs`).
+- Channel ids are unique **within a source** only: channels are addressed by `IptvChannelRef(sourceId, channelId)`.
+- Suspend functions do their database work on `Dispatchers.IO`; call them from any coroutine.
+- Never log a `url` from these APIs (Xtream puts the login in it). Use `IptvLog` (`[iptv]`) and
+  `IptvRedactor.describe(e)` for failures.
+- Failures surfaced to the UI are `IptvError` (sealed) inside `IptvResult`; map them to `fork_iptv_*` strings.
+
+## Wiring (integrator)
+
+| Symbol | Meaning |
+|---|---|
+| `di.iptvModule` | Koin module: `IptvSecretBox` (Keystore), `IptvDatabase`, `IptvStore`, `IptvHttp`, `IptvScopeProvider` (+ bound as `IptvScopeSource`), `IptvRefreshScheduler`, `IptvRepository`, and a `CoroutineScope` named `IPTV_SCOPE` (SupervisorJob). Needs the apps' `TokenManager`, `ServerRegistry`, `IdentityTransitionBarrier`. |
+| `di.startIptv(koin: Koin, context: Context)` | Call once after `startKoin` (in the existing `runCatching` starters): starts the scope provider, `IptvRepository.start()` (which starts the refresh scheduler) and schedules `IptvRefreshWorker` (6 h). Register the worker in the factories first. |
+| `sync.IptvRefreshWorker(appContext, params, store: IptvStore, scheduler: IptvRefreshScheduler)` | `CoroutineWorker`; build it in `AppWorkerFactory` / `TvWorkerFactory` for `IptvRefreshWorker::class.java.name`. `IptvRefreshWorker.schedule(context)` / `.cancel(context)`. |
+| `IptvRepository.homeLoaded()` | Call when Home's first load settled: automatic refreshes start 60 s after start AND after this (at most 3 min). |
+
+## IptvRepository
+
+### State flows
+
+| Member | Meaning |
+|---|---|
+| `scope: StateFlow<IptvScope?>` | The profile the data belongs to (null while signed out / switching). |
+| `sources: StateFlow<List<IptvSource>>` | The profile's sources in the user's order (enabled or not). |
+| `hasLiveTv: StateFlow<Boolean>` | Show the Live TV tab: an enabled source has channels, or one is being read. |
+| `dataRevision: StateFlow<Long>` | Bumped after every refresh, scope switch and user change: reload on it. |
+| `guideRevision: StateFlow<Long>` | Bumped when per-channel guide rows arrived (Xtream fallback): re-read schedules. |
+| `parentalUnlocked: StateFlow<Boolean>` | Locked groups shown. False on start and after every profile switch. |
+| `status(sourceId): StateFlow<IptvRefreshStatus>` | Refresh progress and last outcomes (playlist/guide/vod records, guide state). |
+
+### Sources
+
+| Function | Meaning |
+|---|---|
+| `suspend addSource(config: IptvSourceConfig, refresh: Boolean = true): IptvResult<IptvSource>` | Validates, encrypts, stores; with `refresh` reads channels now, then guide + VOD. Fails `Invalid` without a profile. |
+| `suspend updateSource(sourceId, config): IptvResult<IptvSource>` | Saves settings; a changed address/login/guide list/VOD switch/guide window re-reads (`ALL`). |
+| `suspend removeSource(sourceId)` | Deletes every row, recording files and the playlist file copy. |
+| `suspend setEnabled(sourceId, enabled: Boolean)` / `suspend reorderSources(ids: List<String>)` | |
+| `suspend importPlaylistFile(uri: Uri): IptvResult<String>` | Copies a picked `content://` playlist into app storage; put the path in `config.m3uFilePath` (type `M3U_FILE`). |
+| `refresh(sourceId, kind: IptvRefreshKind = ALL)` | Read now, fire and forget (never held back). Watch `status`. |
+| `suspend refreshAndWait(sourceId, kind = ALL): IptvError?` | Read now and wait; first error or null. |
+| `suspend testXtreamLogin(server, username, password, userAgent: String? = null): IptvResult<XtreamAccount>` | Check a login before adding (`LoginRefused`, `Timeout`, `Http(n)`, `NotJson`, `Network`). |
+| `suspend xtreamAccount(sourceId): XtreamAccount?` | The stored account answer (status, expiry, connections). |
+| `reloadSources()` | Re-read sources (normally automatic). |
+
+`IptvRefreshKind`: `ALL` (channels → guide → VOD), `PLAYLIST`, `GUIDE`, `VOD`, `GUIDE_AND_VOD`.
+
+### Live
+
+| Function | Meaning |
+|---|---|
+| `suspend shownChannels(): List<IptvShownChannel>` | All enabled sources' shown channels in order (source order, group order, playlist order), numbered across the list; hidden channels/groups and locked groups (while locked) left out. Cached per revision. Use for the guide, channel list and zapping. |
+| `suspend groups(sourceId: String? = null): List<IptvGroup>` | Shown live groups (bar filter), per source in order. `IptvGroup.id` = name for live groups. |
+| `suspend channel(sourceId, channelId): IptvShownChannel?` | One channel; also hidden/locked ones (then with its own number). |
+| `suspend shownByRefs(refs): List<IptvShownChannel>` | Shown channels for refs, in that order (hidden ones dropped), without building the full list. |
+| `suspend nowNext(refs: List<IptvChannelRef>, atEpochMs: Long? = null): Map<IptvChannelRef, IptvNowNext>` | Stored guide, else the Xtream per-channel guide (waits ≤ 8 s). |
+| `suspend schedule(refs: List<IptvChannelRef>?, fromSec, toSec): Map<IptvChannelRef, List<IptvProgramme>>` | Shifted programmes overlapping the window, sorted; `null` refs = every shown channel. |
+| `guideRowsShown(refs)` | Grid rows on screen: Xtream channels without a guide fetch their own in the background (bumps `guideRevision`). |
+| `suspend searchChannels(query, limit = 30)` / `suspend searchProgrammes(query, limit = 30): List<IptvProgrammeHit>` | Search (programmes running or later). |
+| `suspend favorites()`, `suspend isFavorite(ref)`, `suspend toggleFavorite(ref): Boolean`, `suspend reorderFavorites(refs)` | Favourites (stored per source; toggle returns the new state). |
+| `suspend recents(limit = 30)`, `suspend addRecent(ref)` | Recently tuned channels (30 per source kept). |
+
+### Playback
+
+| Function | Meaning |
+|---|---|
+| `suspend liveStream(sourceId, channelId, atEpochMs: Long? = null, recordRecent = true): IptvResult<IptvStreamRequest>` | Live address + headers + `catchup` window. With `atEpochMs` > 45 s behind now and inside the archive: the catch-up address (`isLive=false`, `startedAtEpochMs`). Outside the archive: `Invalid`. Adds to recents. |
+| `suspend catchupUrl(sourceId, channelId, startEpochMs, durationMs: Long? = null): String?` | Archive address from a point (duration default: up to now). For `IptvLiveSession.streamUrlAt(offset)`. |
+| `catchupWindow(channel: IptvChannel): IptvCatchupWindow?` | `startEpochMs` (now − days) … `endEpochMs` (now), `days`. |
+| `headersOf(source, channel): Map<String,String>` | Source UA/Referer, then the channel's own headers. |
+| `suspend vodStream(sourceId, itemId): IptvResult<IptvStreamRequest>` | Movie (`m…`) or episode (`e…`) address + headers. |
+| `suspend recordingStream(recordingId): IptvStreamRequest?` | `file://` of a finished recording. |
+| `suspend recordingTarget(sourceId, channelId): IptvStreamRequest?` | What the recorder fetches (live address + headers, no recent). |
+| `LIVE_EDGE_SLACK_MS = 45_000` | Behind-now slack that still counts as live. |
+
+`IptvStreamRequest(url, headers, isLive, catchup: IptvCatchupWindow?, startedAtEpochMs: Long?)`. The player sets
+`headers` with `OkHttpDataSource.Factory.setDefaultRequestProperties` on a plain OkHttp client (default UA "Silo"
+only when `headers` has none). `IptvSourceConfig.DEFAULT_USER_AGENT = "Silo"`.
+
+### Editors
+
+| Function | Meaning |
+|---|---|
+| `suspend allGroups(sourceId, kind = LIVE): List<IptvGroup>` | Every group with `hidden`, `locked`, `count`, in display order. |
+| `suspend setGroupHidden(sourceId, kind, groupId, hidden)` / `suspend setGroupOrder(sourceId, kind, ids)` | |
+| `suspend setGroupLocked(sourceId, groupName, locked)` | Parental lock of a live group (stored in the source config). |
+| `suspend editorChannels(sourceId): List<IptvChannel>` | Every channel (hidden included), playlist order, overrides applied. |
+| `suspend channelOverride(sourceId, channelId): IptvChannelOverride?` / `suspend setChannelOverride(sourceId, channelId, override)` | `store.IptvChannelOverride(hidden, name, number, epgId, shiftMinutes)`; an empty one removes it. |
+| `suspend guideChannels(sourceId): IptvEpgChannels` | Guide channels (`names` id → name, `byNorm`, `icons`) to pick a guide by hand. |
+
+### Parental lock (per profile)
+
+`suspend hasParentalPin()`, `suspend setParentalPin(pin: String?)` (null removes), `suspend unlockParental(pin): Boolean`,
+`lockParental()`. Without a PIN locked groups cannot be unlocked.
+
+### Movies and series
+
+| Function | Meaning |
+|---|---|
+| `suspend vodCounts(sourceId): Pair<Int, Int>` | Movies, series stored (show the tabs when > 0). |
+| `suspend vodCategories(sourceId, kind: IptvGroupKind)` | `MOVIE` / `SERIES` categories shown, with counts. |
+| `suspend vodPage(sourceId, kind, categoryId = null, sort = PLAYLIST, descending = false, search = null, offset = 0, limit = 60): IptvVodPage` | `rows`, `total`, `progress` (by `IptvVodRow.itemId`). `IptvVodSort`: `PLAYLIST, NAME, ADDED, RATING, YEAR`. |
+| `suspend movie(sourceId, itemId): IptvResult<IptvMovieDetail>` | `get_vod_info` (30 min cache, shared in flight) merged with the row. |
+| `suspend series(sourceId, itemId): IptvResult<IptvSeriesDetail>` | Seasons with episode/watched counts. |
+| `suspend episodes(sourceId, seriesItemId, season: Int? = null): IptvResult<List<IptvEpisode>>` | `s<id>` or `s<id>.<n>`; sorted by season, episode. |
+| `suspend saveProgress(sourceId, itemId, positionMs, durationMs, meta: Map<String,String> = emptyMap())` | < 10 s ignored; ≥ 90 % = watched (position 0). `meta` (title, thumb…) feeds Continue Watching. |
+| `suspend setWatched(sourceId, itemId, watched, durationMs = 0, meta = emptyMap())`, `suspend progress(sourceId, itemId)` | |
+| `suspend continueWatching(limit = 20): List<IptvProgress>`, `suspend removeFromContinueWatching(sourceId, itemId)` | |
+
+Item ids (`IptvItemId.parse/toString`): `m<id>` movie, `s<id>` series, `s<id>.<n>` season, `e<series>.<episode>`,
+`c<channel>`, `r<recording>`. M3U movie rows have ids `m<hash>`, so their item id is `mm<hash>`.
+
+### Reminders, recordings, rules (data only; the recorder and notifications are separate tasks)
+
+| Function | Meaning |
+|---|---|
+| `suspend reminders(): List<IptvReminder>` | Upcoming (and up to 1 h old) reminders, soonest first. |
+| `suspend toggleReminder(sourceId, channelId, programme, channelName = null): Boolean` / `suspend removeReminder(sourceId, channelId, startSec)` | |
+| `suspend recordings(): List<IptvRecording>`, `suspend recording(id)` | Newest first. |
+| `suspend scheduleRecording(sourceId, channelId, programme, channelName = null, ruleId = null): IptvRecording` | Books (`SCHEDULED`); the same channel + start is booked once. |
+| `suspend putRecording(recording)` | The recorder reports `state`, `path`, `bytes`, `error` (`interrupted`, `missed`, …). |
+| `suspend cancelRecording(id)` (→ `CANCELLED`), `suspend deleteRecording(id)` (row + file) | |
+| `recordingFile(recordingId): File` | `<filesDir>/iptv_recordings/<id>.ts`; `recordingsDir`. |
+| `suspend rules()`, `newRule(sourceId, title, channelId, channelName, anyChannel, newOnly, keepLast): IptvRecordingRule`, `suspend saveRule(rule)`, `suspend deleteRule(id)` | Delete cancels the rule's scheduled airings. |
+| `suspend programmesTitled(sourceId, title): List<IptvProgramme>` | Future airings by exact title (raw, unshifted), for rule expansion. |
+
+## Models (IptvModels.kt)
+
+- `IptvScope(serverId, accountId, profileId)`, `.key` (sha256 hex, 32 chars).
+- `IptvSourceType { M3U_URL, M3U_FILE, XTREAM }`, `IptvChannelNumbering { PLAYLIST, AUTOMATIC }`.
+- `IptvSourceConfig(type, name, m3uUrl, m3uFilePath, m3uFileName, xtreamServer, xtreamUsername, xtreamPassword,
+  xtreamOutput "ts"|"m3u8", xtreamTimeshiftPhp, epgUrls, useSourceEpg = true, userAgent, referrer,
+  playlistRefreshHours = 24, epgRefreshHours = 12, epgShiftMinutes, epgPastDays = 2, epgFutureDays = 3,
+  numbering, includeVod = true, m3uMoviesAsVod = false, lockedGroups)`; `isXtream`, `hasVod`, `displaySubtitle`
+  (no login), `streamHeaders()`, `requestHeaders()`.
+- `IptvSource(id, scopeKey, sortIndex, enabled, createdAtMs, config)`, `name`.
+- `IptvChannel(sourceId, id, name, sortIndex, originalName, number (user's), playlistNumber, group, logo, url ("" for
+  Xtream), tvgId, tvgName, tvgShiftHours, catchupMode, catchupDays, catchupSource, radio, headers, xtreamId,
+  epgChannelId, manualEpgId, hidden, shiftMinutes)`; `ref`, `guideKey`, `hasCatchup`.
+- `IptvShownChannel(channel, number)`, `IptvChannelRef(sourceId, channelId)`.
+- `IptvGroup(sourceId, kind, id, name, sortIndex, hidden, locked, count)`, `IptvGroupKind { LIVE, MOVIE, SERIES }`.
+- `IptvProgramme(epgChannelId, startSec, stopSec, title, subTitle, description, category, icon, episode, season,
+  episodeNumber, rating, year, isNew)`, `IptvNowNext(now, next)`, `IptvProgrammeHit(channel, programme)`.
+- `IptvVodRow`, `IptvVodPage`, `IptvProgress(sourceId, itemId, positionMs, durationMs, watched, updatedAtMs, meta)`,
+  `IptvMovieDetail`, `IptvSeriesDetail`, `IptvSeason`, `IptvEpisode`.
+- `IptvStreamRequest`, `IptvCatchupWindow(startEpochMs, endEpochMs, days)`.
+- `IptvReminder(sourceId, channelId, startSec, stopSec, title, channelName)`,
+  `IptvRecording(id, sourceId, channelId, channelName, title, startSec, stopSec, state, path, bytes, error, ruleId, episode)`,
+  `IptvRecordingState { SCHEDULED, RECORDING, COMPLETED, FAILED, CANCELLED }`,
+  `IptvRecordingRule(id, sourceId, title, channelId, channelName, anyChannel, newOnly, keepLast, createdAtSec)`.
+- `IptvRefreshStatus(running, phase: IptvSyncPhase, count, message, playlist, guide, vod: IptvSyncRecord, guideState: IptvGuideState?)`,
+  `IptvSyncRecord(lastSuccessMs, lastAttemptMs, error, count)`, `IptvGuideState(own: ok|empty|failed|none, error, programmes)`.
+  `message`/`error` strings map to `IptvError.fromMessage` (`interrupted` = the app died during the last refresh).
+- `IptvError`: `LoginRefused`, `Timeout`, `NotJson`, `NoChannels`, `FileNotFound`, `Http(status)`, `Network(detail)`,
+  `Invalid(reason)`, `Unknown(detail)`. `IptvResult.Ok(value)` / `IptvResult.Failed(error)`.
+
+## Navigation (IptvRoutes)
+
+Patterns (register): `LIVE_TV`, `LIVE_PLAYER`, `VOD_PLAYER`, `RECORDING_PLAYER`, `MULTIVIEW`, `SETTINGS`, `ADD_SOURCE`,
+`SOURCE_SETTINGS`, `GROUP_EDITOR`, `CHANNEL_EDITOR`, `MOVIE_DETAIL`, `SERIES_DETAIL`. Arguments `ARG_SOURCE_ID`,
+`ARG_CHANNEL_ID`, `ARG_ITEM_ID`, `ARG_RECORDING_ID`, `ARG_START_AT` / `ARG_RESUME_MS` (Long query args, `NONE = -1`).
+Builders: `livePlayer(sourceId, channelId, startAtEpochMs = null)`, `vodPlayer(sourceId, itemId, resumeMs = null)`,
+`recordingPlayer(id)`, `multiview(sourceId = null, channelId = null)`, `sourceSettings(id)`, `addSource()`,
+`groupEditor(id)`, `channelEditor(id)`, `movieDetail(sourceId, itemId)`, `seriesDetail(sourceId, itemId)`.
+
+## Lower layers (recorder, player session, tests)
+
+- `live.IptvCatchup.build(mode, channelUrl, source, startSec, durationSec, nowSec, catchupId)`,
+  `.xtreamTimeshiftUrl(...)`, `.fill(...)`; `live.IptvCatchupMode`; `live.numberChannels(channels, numberingOf)`.
+- `sync.IptvHttp(base = defaultClient(), firstByteTimeoutMs = 120_000, stallTimeoutMs = 60_000)`: `client` (plain
+  OkHttp, no Silo interceptors), `downloadClient`, `open(address, config): InputStream` (http(s)/file; throws
+  `IptvSyncException`), `xtream(config): XtreamApi`. Reuse `client` for the player's `OkHttpDataSource.Factory`.
+- `sync.IptvSyncWorker(store, http, onProgress, nowMs)`: `importPlaylist(source, withVod = true)`, `importEpg(source)`,
+  `importVod(source)`, `rematch(source)`, `guideUrls(source)`; `runIptvRefreshSteps(worker, source, playlist, guide, vod)`.
+- `sync.IptvRefreshScheduler(store, http, scope, nowMs, startDelayMs = 60_000, startDeadlineMs = 180_000, checkIntervalMs = 900_000)`:
+  `start()`, `homeLoaded()`, `watch(sources)`, `check(source)`, `checkAll()`, `refresh(source, kind)`,
+  `refreshAsync(source, kind)`, `status(id)`, `isRunning(id)`, `events: SharedFlow<IptvRefreshEvent>`.
+- `sync.IptvGuideFallback`, `xtream.XtreamApi` (`account()`, `forEachRow(...)`, `liveUrl/movieUrl/seriesUrl/timeshiftUrl`,
+  `parseListings`), `parse.M3uStreamParser`, `parse.XmltvStreamParser`, `parse.JsonArraySplitter`,
+  `parse.IptvEpgMatcher` / `normaliseChannelName`.
+- `store.IptvStore` (BLOCKING, call on IO), `store.IptvDatabase(context, name = "iptv.db" | null for memory)`,
+  `store.IptvSecretBox` / `KeystoreIptvSecretBox` (alias `silo_iptv_config_v1`).
+- `IptvLog.d/i/w(message)` (prefix `[iptv]`, redacted), `IptvRedactor.register/redact/describe`.
+- Tests: `androidUnitTest/.../iptv/FakeIptvProvider.kt` (MockWebServer provider; `memoryIptvStore()`,
+  `TestSecretBox`, `m3uSource(base)`, `xtreamSource(base)`).
