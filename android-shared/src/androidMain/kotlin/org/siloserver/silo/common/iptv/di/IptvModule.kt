@@ -1,0 +1,56 @@
+package org.siloserver.silo.common.iptv.di
+
+import android.content.Context
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import org.koin.android.ext.koin.androidContext
+import org.koin.core.Koin
+import org.koin.core.qualifier.named
+import org.koin.dsl.module
+import org.siloserver.silo.common.iptv.IptvLog
+import org.siloserver.silo.common.iptv.IptvRedactor
+import org.siloserver.silo.common.iptv.IptvRepository
+import org.siloserver.silo.common.iptv.IptvScopeProvider
+import org.siloserver.silo.common.iptv.IptvScopeSource
+import org.siloserver.silo.common.iptv.store.IptvDatabase
+import org.siloserver.silo.common.iptv.store.IptvSecretBox
+import org.siloserver.silo.common.iptv.store.IptvStore
+import org.siloserver.silo.common.iptv.store.KeystoreIptvSecretBox
+import org.siloserver.silo.common.iptv.sync.IptvHttp
+import org.siloserver.silo.common.iptv.sync.IptvRefreshScheduler
+import org.siloserver.silo.common.iptv.sync.IptvRefreshWorker
+
+/** The coroutine scope IPTV background work runs in (SupervisorJob: one failure never cancels the rest). */
+val IPTV_SCOPE = named("iptvScope")
+
+/**
+ * Fork: device-side IPTV (sources, guides, Live TV, VOD) for both apps. Needs
+ * `TokenManager`, `ServerRegistry` and `IdentityTransitionBarrier` from the
+ * app's modules. After `startKoin`, call [startIptv].
+ */
+val iptvModule = module {
+    single<CoroutineScope>(IPTV_SCOPE) { CoroutineScope(SupervisorJob() + Dispatchers.Default) }
+    single<IptvSecretBox> { KeystoreIptvSecretBox() }
+    single { IptvDatabase(androidContext()) }
+    single { IptvStore(get(), get()) }
+    single { IptvHttp() }
+    single { IptvScopeProvider(get(), get(), get()) }
+    single<IptvScopeSource> { get<IptvScopeProvider>() }
+    single { IptvRefreshScheduler(get(), get(), get(IPTV_SCOPE)) }
+    single { IptvRepository(androidContext(), get(), get(), get(), get(), get(IPTV_SCOPE)) }
+}
+
+/**
+ * Start IPTV after Koin: follow the active profile, start the late refresh
+ * scheduler and schedule the 6-hourly background refresh. Safe to call once
+ * per process; failures are logged, never thrown.
+ */
+fun startIptv(koin: Koin, context: Context) {
+    runCatching {
+        val scope = koin.get<CoroutineScope>(IPTV_SCOPE)
+        koin.get<IptvScopeProvider>().start(scope)
+        koin.get<IptvRepository>().start()
+        IptvRefreshWorker.schedule(context)
+    }.onFailure { IptvLog.w("not started (${IptvRedactor.describe(it)})") }
+}
