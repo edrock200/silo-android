@@ -65,9 +65,33 @@ data class IptvRecorderState(
         return active.isNotEmpty() || next.startSec * 1000 - nowMs in 0..windowMs
     }
 
+    /**
+     * When the wake-up alarm for the next recording should fire
+     * ([ALARM_LEAD_MS] before its start), or null when nothing is scheduled
+     * or it is already inside the [ARM_WINDOW_MS] (the service covers it).
+     */
+    fun wakeAlarmAtMs(nowMs: Long): Long? {
+        val start = (next ?: return null).startSec * 1000
+        if (start - nowMs <= ARM_WINDOW_MS) return null
+        return start - ALARM_LEAD_MS
+    }
+
     companion object {
-        /** How far ahead a scheduled recording keeps the background service up. */
-        const val ARM_WINDOW_MS = 12L * 60 * 60 * 1000
+        /**
+         * How far ahead a scheduled recording keeps the background service up
+         * when an alarm can wake the app for it ([IptvRecordingAlarm]). Short,
+         * because Android 15 gives a `dataSync` service about 6 h a day.
+         */
+        const val ARM_WINDOW_MS = 20L * 60 * 1000
+
+        /** The wake-up alarm fires this long before a recording starts (inside [ARM_WINDOW_MS]; Doze may delay an alarm a few minutes). */
+        const val ALARM_LEAD_MS = 10L * 60 * 1000
+
+        /** Without a usable alarm: the old 12 h window, cut to 4 h on Android 15+ so the service isn't timed out before the recording. */
+        fun fallbackArmWindowMs(sdk: Int): Long = if (sdk >= 35) 4L * 60 * 60 * 1000 else 12L * 60 * 60 * 1000
+
+        /** The window to use: [ARM_WINDOW_MS] when [alarmCanWake], else [fallbackArmWindowMs]. */
+        fun armWindowMs(alarmCanWake: Boolean, sdk: Int): Long = if (alarmCanWake) ARM_WINDOW_MS else fallbackArmWindowMs(sdk)
     }
 }
 
@@ -112,6 +136,9 @@ class IptvRecorder(
     private val wake = Channel<Unit>(Channel.CONFLATED)
     private val syncLock = Mutex()
     private val restored = CompletableDeferred<Unit>()
+
+    /** True once the start-up [restore] ran ([state] is meaningful from then on). */
+    val isRestored: Boolean get() = restored.isCompleted
     @Volatile private var next: IptvRecording? = null
     private var started = false
 

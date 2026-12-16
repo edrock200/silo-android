@@ -28,6 +28,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.siloserver.silo.common.iptv.record.IptvHlsPlaylist
 import org.siloserver.silo.common.iptv.record.IptvRecorder
+import org.siloserver.silo.common.iptv.record.IptvRecorderState
 import org.siloserver.silo.common.iptv.record.IptvSeriesRules
 import org.siloserver.silo.common.iptv.store.IptvChannelOverride
 import org.siloserver.silo.common.iptv.store.IptvStore
@@ -155,8 +156,13 @@ class IptvRecordingTest {
         repo.putRecording(row(source, ch.id, now + 3600, now + 7200, id = "later"))
         recorder.sync()
         assertEquals("later", recorder.state.value.next?.id)
-        assertTrue(recorder.state.value.isArmed(server.nowMs))
+        // An hour ahead: outside the 20-minute window (an alarm wakes the app for it), inside the fallback one.
+        assertFalse(recorder.state.value.isArmed(server.nowMs))
+        assertTrue(recorder.state.value.isArmed(server.nowMs, IptvRecorderState.armWindowMs(alarmCanWake = false, sdk = 34)))
+        assertTrue(recorder.state.value.isArmed(server.nowMs, IptvRecorderState.armWindowMs(alarmCanWake = false, sdk = 35)))
         assertFalse(recorder.state.value.isArmed(server.nowMs, windowMs = 60_000))
+        assertEquals((now + 3600) * 1000 - IptvRecorderState.ALARM_LEAD_MS, recorder.state.value.wakeAlarmAtMs(server.nowMs))
+        assertNull(recorder.state.value.wakeAlarmAtMs((now + 3600) * 1000 - 15 * 60_000), "inside the window the service covers it")
         recorder.stop("later")
         assertEquals(IptvRecordingState.CANCELLED, store.recording("later")!!.state)
         recorder.sync()

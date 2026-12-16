@@ -25,18 +25,24 @@ import org.siloserver.silo.common.iptv.IptvLog
 
 /**
  * Keeps the app process alive while an IPTV recording runs, or one is due
- * within 12 h, and the app is in the background: a `dataSync` foreground
- * service with an ongoing notification (port of Plezilo's
- * `IptvRecordingService`). The recording itself runs in [IptvRecorder]; the
- * service only stops Android from freezing or killing the process.
+ * soon, and the app is in the background: a `dataSync` foreground service
+ * with an ongoing notification (port of Plezilo's `IptvRecordingService`).
+ * The recording itself runs in [IptvRecorder]; the service only stops
+ * Android from freezing or killing the process.
+ *
+ * "Soon" is [IptvRecorderState.ARM_WINDOW_MS] (20 min) when
+ * [IptvRecordingAlarm] can wake the app for later recordings, else
+ * [IptvRecorderState.fallbackArmWindowMs] (12 h; 4 h on Android 15+).
  *
  * Started by [IptvRecordingForeground] when the app's last visible activity
  * **pauses** (it is still visible then, so Android 12+ allows a foreground
  * service start; from `onStop` or later it may refuse with
- * `ForegroundServiceStartNotAllowedException`), stopped when an activity
- * resumes and nothing records, and when nothing is armed any more. On
- * Android 15+ a `dataSync` service gets about 6 h a day; [onTimeout] stops it
- * then (a recording still running goes on while the process lives).
+ * `ForegroundServiceStartNotAllowedException`) or by the wake-up alarm
+ * ([IptvRecordingAlarmReceiver]); stopped when an activity resumes and
+ * nothing records, and when nothing is armed any more. On Android 15+ a
+ * `dataSync` service gets about 6 h a day; [onTimeout] stops it then (a
+ * recording still running goes on while the process lives) and no new start
+ * is tried until the app was in the foreground again (the system refuses it).
  */
 class IptvRecordingService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
@@ -60,6 +66,7 @@ class IptvRecordingService : Service() {
 
     override fun onTimeout(startId: Int, fgsType: Int) {
         IptvLog.w("recording service reached the system's time limit")
+        timedOut = true
         stopSelf()
     }
 
@@ -75,7 +82,19 @@ class IptvRecordingService : Service() {
         @Volatile var running = false
             private set
 
+        /**
+         * The system timed the service out (Android 15+ daily `dataSync`
+         * limit): until the app is in the foreground again a new start would
+         * be refused, and a refused `startForeground` after
+         * `startForegroundService` can crash the app, so none is tried.
+         */
+        @Volatile internal var timedOut = false
+
         fun start(context: Context) {
+            if (timedOut) {
+                IptvLog.w("recording service not started: the system's daily limit was reached")
+                return
+            }
             try {
                 val intent = Intent(context, IptvRecordingService::class.java)
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) context.startForegroundService(intent) else context.startService(intent)
@@ -156,6 +175,9 @@ class IptvRecordingForeground(
 ) : Application.ActivityLifecycleCallbacks {
     private var resumed = 0
     private var installed = false
+    private var alarmAtMs: Long? = null
+
+    private fun armWindowMs(): Long = IptvRecorderState.armWindowMs(IptvRecordingAlarm.canWake(context), Build.VERSION.SDK_INT)
 
     @Synchronized
     fun install(application: Application, scope: CoroutineScope) {
@@ -171,24 +193,44 @@ class IptvRecordingForeground(
     }
 
     private fun onState(state: IptvRecorderState) {
+        // Before the start-up restore the state is empty: it must not stop a service the wake-up alarm started.
+        if (!recorder.isRestored) return
+        updateAlarm(state)
         if (IptvRecordingService.running) {
-            if (state.isArmed(nowMs())) IptvRecordingService.refresh(context) else IptvRecordingService.stop(context)
+            if (state.isArmed(nowMs(), armWindowMs())) IptvRecordingService.refresh(context) else IptvRecordingService.stop(context)
         } else if (resumed == 0 && state.active.isNotEmpty()) {
             // A recording started in the background without the service: try (Android 12+ may refuse).
             IptvRecordingService.start(context)
         }
     }
 
+    /** Keep one wake-up alarm on the next recording that is beyond the arm window (or none). */
+    private fun updateAlarm(state: IptvRecorderState) {
+        val at = if (IptvRecordingAlarm.canWake(context)) state.wakeAlarmAtMs(nowMs()) else null
+        if (at == alarmAtMs) return
+        if (at == null) {
+            IptvRecordingAlarm.cancel(context)
+            alarmAtMs = null
+        } else if (IptvRecordingAlarm.arm(context, at)) {
+            alarmAtMs = at
+            IptvLog.i("recording wake-up alarm set ${(at - nowMs()) / 60_000} min ahead")
+        }
+    }
+
     override fun onActivityResumed(activity: Activity) {
         resumed++
+        visible = true
+        // The app is in the foreground: Android 15's dataSync allowance starts afresh.
+        IptvRecordingService.timedOut = false
         if (recorder.state.value.active.isEmpty()) IptvRecordingService.stop(context)
     }
 
     override fun onActivityPaused(activity: Activity) {
         resumed = (resumed - 1).coerceAtLeast(0)
         if (resumed > 0 || activity.isChangingConfigurations) return
+        visible = false
         val state = recorder.state.value
-        if (state.isArmed(nowMs()) && !IptvRecordingService.running) {
+        if (state.isArmed(nowMs(), armWindowMs()) && !IptvRecordingService.running) {
             IptvRecordingService.current = state
             IptvRecordingService.start(context)
         }
@@ -199,4 +241,10 @@ class IptvRecordingForeground(
     override fun onActivityStopped(activity: Activity) = Unit
     override fun onActivitySaveInstanceState(activity: Activity, outState: Bundle) = Unit
     override fun onActivityDestroyed(activity: Activity) = Unit
+
+    companion object {
+        /** An activity of the app is resumed (the wake-up alarm then leaves the service to the callbacks). */
+        @Volatile var visible = false
+            private set
+    }
 }

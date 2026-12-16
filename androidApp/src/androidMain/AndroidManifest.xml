@@ -29,6 +29,10 @@
     <!-- DownloadWorker runs as a foreground service while bytes are being
          streamed; Android 14+ requires the granular permission for dataSync. -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
+    <!-- Fork: IPTV recordings. An exact alarm is the only way Android 12+ lets the app start its recording
+         service from the background shortly before a recording; special access, no runtime prompt. Without
+         it the service is held for longer instead. -->
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
     <uses-permission
@@ -192,6 +196,10 @@
             android:name="org.siloserver.silo.common.iptv.record.IptvRecordingService"
             android:exported="false"
             android:foregroundServiceType="dataSync" />
+        <!-- Fork: wakes the app shortly before an IPTV recording (exact alarm; starts the service above). -->
+        <receiver
+            android:name="org.siloserver.silo.common.iptv.record.IptvRecordingAlarmReceiver"
+            android:exported="false" />
         <!-- Fork: IPTV programme reminders (inexact alarm → notification). -->
         <receiver
             android:name="org.siloserver.silo.common.iptv.remind.IptvReminderReceiver"
