@@ -25,6 +25,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 import okhttp3.Call
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.Request
+import org.siloserver.silo.common.R
 import org.siloserver.silo.common.iptv.IptvLog
 import org.siloserver.silo.common.iptv.IptvRecording
 import org.siloserver.silo.common.iptv.IptvRecordingRule
@@ -484,5 +485,24 @@ class IptvRecorder(
         const val ERROR_STREAM = "stream failed"
         const val ERROR_NOTHING = "nothing recorded"
         private const val MAX_FAILURES = 6
+
+        /** The `fork_iptv_rec_state*` string of [state]. */
+        fun stateText(state: IptvRecordingState): Int = when (state) {
+            IptvRecordingState.SCHEDULED -> R.string.fork_iptv_rec_stateScheduled
+            IptvRecordingState.RECORDING -> R.string.fork_iptv_rec_stateRecording
+            IptvRecordingState.COMPLETED -> R.string.fork_iptv_rec_stateCompleted
+            IptvRecordingState.FAILED -> R.string.fork_iptv_rec_stateFailed
+            IptvRecordingState.CANCELLED -> R.string.fork_iptv_rec_stateCancelled
+        }
+
+        /** The `fork_iptv_rec_error*` string of a recording's stored error, or null. */
+        fun errorText(error: String?): Int? = when (error) {
+            null -> null
+            ERROR_INTERRUPTED -> R.string.fork_iptv_rec_errorInterrupted
+            ERROR_MISSED -> R.string.fork_iptv_rec_errorMissed
+            ERROR_UNAVAILABLE -> R.string.fork_iptv_rec_errorUnavailable
+            ERROR_NOTHING -> R.string.fork_iptv_rec_errorNothing
+            else -> R.string.fork_iptv_rec_errorStream
+        }
     }
 }

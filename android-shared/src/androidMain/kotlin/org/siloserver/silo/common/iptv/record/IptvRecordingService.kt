@@ -92,11 +92,15 @@ class IptvRecordingService : Service() {
             running = false
         }
 
-        /** Refresh the ongoing notification of a running service (no new start). */
+        /**
+         * Refresh the ongoing notification of a running service: a plain
+         * `startService` (allowed while the app holds a foreground service)
+         * makes it call `startForeground` again with the new text.
+         */
         fun refresh(context: Context) {
             if (!running) return
-            val manager = context.getSystemService(NotificationManager::class.java) ?: return
-            runCatching { manager.notify(IptvRecordingNotification.ID, IptvRecordingNotification.build(context, current)) }
+            runCatching { context.startService(Intent(context, IptvRecordingService::class.java)) }
+                .onFailure { IptvLog.w("recording notification not refreshed (${it.javaClass.simpleName})") }
         }
     }
 }

@@ -117,7 +117,7 @@ class M3uStreamParser(private val sink: (M3uEntry) -> Unit) {
         var line = raw
         if (first) {
             first = false
-            if (line.isNotEmpty() && line[0] == '﻿') line = line.substring(1)
+            if (line.isNotEmpty() && line[0] == '\uFEFF') line = line.substring(1)
         }
         line = line.trim()
         if (line.isEmpty()) return

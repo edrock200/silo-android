@@ -1,6 +1,7 @@
 package org.siloserver.silo.common.iptv.remind
 
 import android.Manifest
+import android.annotation.SuppressLint
 import android.app.AlarmManager
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -206,6 +207,12 @@ internal class AndroidReminderSystem(private val context: Context) : IptvReminde
 object IptvReminderNotifications {
     private const val CHANNEL_ID = "fork_iptv_reminders"
 
+    /**
+     * Phone only: the phone manifest holds POST_NOTIFICATIONS and the runtime
+     * permission is checked below; TV never shows reminder notifications
+     * ([IptvReminderScheduler.isTv]) and its manifest has no receiver.
+     */
+    @SuppressLint("NotificationPermission")
     fun show(context: Context, r: IptvReminder) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
             context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
