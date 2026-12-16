@@ -157,6 +157,7 @@ internal fun TvIptvSettingsPane(firstFocusRequester: FocusRequester) {
         val close = { pinDialog = null }
         val wrong = stringResource(CommonR.string.fork_iptv_tv_pinWrong)
         val tooShort = stringResource(CommonR.string.fork_iptv_tv_pinTooShort)
+        val notSaved = stringResource(CommonR.string.fork_iptv_ui_error_pinNotSaved)
         val wasUnlocked = remember(step) { unlocked }
         TvTextInputDialog(
             title = stringResource(
@@ -175,10 +176,11 @@ internal fun TvIptvSettingsPane(firstFocusRequester: FocusRequester) {
                     when (step) {
                         PinStep.New -> if (pin.length < 4) {
                             pinError = tooShort
-                        } else {
-                            repository.setParentalPin(pin)
+                        } else if (repository.setParentalPin(pin)) {
                             hasPin = true
                             close()
+                        } else {
+                            pinError = notSaved
                         }
                         PinStep.Unlock -> if (repository.unlockParental(pin)) close() else pinError = wrong
                         PinStep.CheckForChange -> if (repository.unlockParental(pin)) {
@@ -190,9 +192,12 @@ internal fun TvIptvSettingsPane(firstFocusRequester: FocusRequester) {
                             pinError = wrong
                         }
                         PinStep.CheckForRemove -> if (repository.unlockParental(pin)) {
-                            repository.setParentalPin(null)
-                            hasPin = false
-                            close()
+                            if (repository.setParentalPin(null)) {
+                                hasPin = false
+                                close()
+                            } else {
+                                pinError = notSaved
+                            }
                         } else {
                             pinError = wrong
                         }

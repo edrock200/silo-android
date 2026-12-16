@@ -24,6 +24,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.siloserver.silo.common.iptv.di.iptvExceptionHandler
 import org.siloserver.silo.common.iptv.store.IptvDatabase
+import org.siloserver.silo.common.iptv.store.IptvSecretBox
 import org.siloserver.silo.common.iptv.store.IptvStore
 import org.siloserver.silo.common.iptv.sync.IptvHttp
 import org.siloserver.silo.common.iptv.sync.IptvRefreshScheduler
@@ -81,6 +82,29 @@ class IptvStoreFailureTest {
         delay(300)
         assertFalse(repo.hasLiveTv.value)
         assertEquals(emptyList(), uncaught.toList(), "every store failure was handled by the repository")
+    }
+
+    @Test
+    fun keystoreFailureWhenSavingASourceOrPinIsAnErrorNotACrash(): Unit = runBlocking {
+        // A healthy database, but the Keystore refuses to encrypt.
+        val db = IptvDatabase(ApplicationProvider.getApplicationContext(), null)
+        val box = object : IptvSecretBox {
+            override fun encrypt(plain: ByteArray): ByteArray = throw java.security.KeyStoreException("keystore unavailable")
+            override fun decrypt(sealed: ByteArray): ByteArray = throw java.security.KeyStoreException("keystore unavailable")
+        }
+        store = IptvStore(db, box)
+        val repo = repository()
+        repo.start()
+        withTimeout(5_000) { while (repo.scope.value == null) delay(10) }
+        val config = IptvSourceConfig(type = IptvSourceType.M3U_URL, name = "Playlist", m3uUrl = "http://iptv.test/playlist.m3u")
+        val added = repo.addSource(config, refresh = false)
+        assertEquals(IptvResult.Failed(IptvError.Unknown(IptvRepository.STORAGE_ERROR)), added)
+        assertTrue(repo.sources.value.isEmpty())
+        assertFalse(repo.setParentalPin("1234"), "the PIN could not be stored")
+        assertFalse(repo.hasParentalPin())
+        assertFalse(repo.unlockParental("1234"))
+        assertEquals(emptyList(), uncaught.toList())
+        db.close()
     }
 
     @Test

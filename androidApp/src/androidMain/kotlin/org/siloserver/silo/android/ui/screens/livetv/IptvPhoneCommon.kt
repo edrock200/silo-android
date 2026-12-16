@@ -173,6 +173,8 @@ internal fun iptvErrorText(context: Context, error: IptvError): String = when (e
     }
     is IptvError.Unknown -> if (error.detail == "interrupted") {
         context.getString(CommonR.string.fork_iptv_phone_errorInterrupted)
+    } else if (error.detail == org.siloserver.silo.common.iptv.IptvRepository.STORAGE_ERROR) {
+        context.getString(CommonR.string.fork_iptv_ui_error_storage)
     } else {
         context.getString(CommonR.string.fork_iptv_phone_errorGeneric)
     }

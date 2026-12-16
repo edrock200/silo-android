@@ -221,7 +221,7 @@ class IptvRepository(
             config = normalised(config),
         )
         IptvRedactor.registerAll(source.config)
-        withContext(io) { store.putSource(source) }
+        storeFailure("source not saved") { withContext(io) { store.putSource(source) } }?.let { return IptvResult.Failed(it) }
         IptvLog.i("source added type=${config.type}")
         backgroundRefresh(context, true)
         reloadSources()
@@ -235,6 +235,21 @@ class IptvRepository(
             _hasLiveTv.value = true
         }
         return IptvResult.Ok(source)
+    }
+
+    /**
+     * Runs a database/Keystore write; a failure (full disk, a broken
+     * `iptv.db`, a Keystore that refuses to encrypt) becomes an error the
+     * screen shows instead of a crash.
+     */
+    private suspend inline fun storeFailure(what: String, block: () -> Unit): IptvError? = try {
+        block()
+        null
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        IptvLog.w("$what (${IptvRedactor.describe(e)})")
+        IptvError.Unknown(STORAGE_ERROR)
     }
 
     private fun normalised(config: IptvSourceConfig) = config.copy(
@@ -266,7 +281,7 @@ class IptvRepository(
         val old = sourceOf(sourceId) ?: return IptvResult.Failed(IptvError.Invalid("unknown source"))
         val next = old.copy(config = normalised(config))
         IptvRedactor.registerAll(next.config)
-        withContext(io) { store.putSource(next) }
+        storeFailure("source not saved") { withContext(io) { store.putSource(next) } }?.let { return IptvResult.Failed(it) }
         val a = old.config
         val b = next.config
         val reread = a.type != b.type || a.m3uUrl != b.m3uUrl || a.m3uFilePath != b.m3uFilePath ||
@@ -825,20 +840,44 @@ class IptvRepository(
 
     suspend fun hasParentalPin(): Boolean {
         val scope = _scope.value ?: return false
-        return withContext(io) { store.scopeSecret(scope.key, PIN_KEY) } != null
+        return try {
+            withContext(io) { store.scopeSecret(scope.key, PIN_KEY) } != null
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            IptvLog.w("PIN not read (${IptvRedactor.describe(e)})")
+            false
+        }
     }
 
-    /** Set (or with null, remove) the profile's IPTV PIN (stored as a salted PBKDF2 hash, encrypted). */
-    suspend fun setParentalPin(pin: String?) {
-        val scope = _scope.value ?: return
-        withContext(io) { store.putScopeSecret(scope.key, PIN_KEY, pin?.let { PinHash.hash(it).toByteArray() }) }
+    /**
+     * Set (or with null, remove) the profile's IPTV PIN (stored as a salted
+     * PBKDF2 hash, encrypted). False when it could not be stored (the screen
+     * says so; nothing changed).
+     */
+    suspend fun setParentalPin(pin: String?): Boolean {
+        val scope = _scope.value ?: return false
+        storeFailure("PIN not saved") {
+            withContext(io) { store.putScopeSecret(scope.key, PIN_KEY, pin?.let { PinHash.hash(it).toByteArray() }) }
+        }?.let { return false }
         if (pin == null) lockParental()
+        return true
     }
 
-    /** Show locked groups when [pin] is right. False without a PIN or with a wrong one. */
+    /**
+     * Show locked groups when [pin] is right. False without a PIN, with a
+     * wrong one, or when the stored PIN cannot be read (logged; locked groups stay hidden).
+     */
     suspend fun unlockParental(pin: String): Boolean {
         val scope = _scope.value ?: return false
-        val stored = withContext(io) { store.scopeSecret(scope.key, PIN_KEY) }?.toString(Charsets.UTF_8) ?: return false
+        val stored = try {
+            withContext(io) { store.scopeSecret(scope.key, PIN_KEY) }?.toString(Charsets.UTF_8)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            IptvLog.w("PIN not read (${IptvRedactor.describe(e)})")
+            null
+        } ?: return false
         val ok = withContext(Dispatchers.Default) { PinHash.verify(pin, stored) }
         if (ok && !_parentalUnlocked.value) {
             _parentalUnlocked.value = true
@@ -1280,6 +1319,9 @@ class IptvRepository(
         const val LIVE_EDGE_SLACK_MS = 45_000L
         const val WATCHED_THRESHOLD = 0.9
         const val DETAIL_FRESH_MS = 30 * 60_000L
+
+        /** [IptvError.Unknown] detail of a source or PIN the device could not store. */
+        const val STORAGE_ERROR = "storage"
         private const val PIN_KEY = "parental_pin"
 
         private fun yearOf(date: String?): Int? = date?.takeIf { it.length >= 4 }?.substring(0, 4)?.toIntOrNull()

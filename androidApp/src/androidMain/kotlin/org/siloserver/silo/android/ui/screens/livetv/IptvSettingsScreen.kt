@@ -163,7 +163,10 @@ internal fun IptvSettingsScreen(onBack: () -> Unit, onNavigate: (String) -> Unit
             onDismiss = { pinFlow = null },
             onPin = { pin ->
                 scope.launch {
-                    repository.setParentalPin(pin)
+                    if (!repository.setParentalPin(pin)) {
+                        toast(context, CommonR.string.fork_iptv_ui_error_pinNotSaved)
+                        return@launch
+                    }
                     pinFlow = null
                     toast(context, CommonR.string.fork_iptv_phone_pinSaved)
                 }
@@ -181,7 +184,10 @@ internal fun IptvSettingsScreen(onBack: () -> Unit, onNavigate: (String) -> Unit
                     }
                     if (!wasUnlocked) repository.lockParental()
                     if (flow == PinFlow.VerifyForRemove) {
-                        repository.setParentalPin(null)
+                        if (!repository.setParentalPin(null)) {
+                            toast(context, CommonR.string.fork_iptv_ui_error_pinNotSaved)
+                            return@launch
+                        }
                         pinFlow = null
                         toast(context, CommonR.string.fork_iptv_phone_pinRemoved)
                     } else {
