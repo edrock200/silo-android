@@ -30,6 +30,7 @@ val IPTV_SCOPE = named("iptvScope")
  * app's modules. After `startKoin`, call [startIptv].
  */
 val iptvModule = module {
+    includes(iptvPlayerModule)
     single<CoroutineScope>(IPTV_SCOPE) { CoroutineScope(SupervisorJob() + Dispatchers.Default) }
     single<IptvSecretBox> { KeystoreIptvSecretBox() }
     single { IptvDatabase(androidContext()) }
