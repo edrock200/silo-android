@@ -45,21 +45,33 @@ follows.
 
 - **Tab visibility**: `IptvRepository.hasLiveTv` (an enabled source has channels or is being read). TV:
   `TvRootDestination.LiveTv`; phone: `Tab.LiveTv` (with a short hold so the bar doesn't jump after a restore).
-- **Refresh**: channels → guide → VOD, staged and swapped in one transaction each; automatic refreshes start
+- **Refresh**: channels → guide → VOD, staged and swapped in one transaction each (an Xtream list answered `[]`/`null`/
+  empty never replaces stored channels; an empty movie/series list keeps stored rows and records a VOD error); automatic refreshes start
   60 s after launch and after Home loaded (max 3 min); a refresh the app died in is not retried automatically
-  for that run (crash-loop guard). Asked refreshes run at once. WorkManager refreshes every 6 h.
+  for that run (crash-loop guard). Asked refreshes run at once. WorkManager refreshes every 6 h, scheduled only while the device has a source.
+- **Failures**: `IPTV_SCOPE` has a logging exception handler and the repository catches store/Keystore failures: a
+  broken `iptv.db` means no Live TV, a source or PIN that can't be stored is an error on screen, never a crash.
+- **Background**: every player screen uses `IptvBackgroundEffect`; nothing streams after `ON_STOP` (live and multiview
+  stop and re-tune on `ON_START`, VOD pauses).
 - **Times**: programme times are epoch **seconds**, everything else milliseconds.
 - **Channel refs**: ids are unique per source only — always use `IptvChannelRef(sourceId, channelId)`.
 - **Catch-up**: past programmes play via `livePlayer(..., startAtEpochMs)`; seeking reopens the archive stream at
   the new time; within 45 s of now counts as live.
 - **Recording** runs in the app process (TS byte copy / HLS segment polling); a `dataSync` foreground service
-  keeps the process alive in the background while recording or when one is due within 12 h. Recordings due
+  keeps the process alive in the background while recording or when one is due within 20 min; an exact alarm
+  (`SCHEDULE_EXACT_ALARM`, special access, no prompt) wakes the app 10 min before later ones. Without that access
+  (default on Android 14+ new installs) the old 12 h window applies (4 h on Android 15+, whose dataSync limit is ~6 h/day). Recordings due
   while the app is closed are marked missed. Book through `IptvSeriesRules` / `IptvRecorder`, not the
   repository's raw CRUD.
 - **Reminders**: phone = inexact alarm + notification (tap opens the live player); TV or notifications off =
-  in-app dialog from `IptvReminderEvents.due`.
+  in-app dialog from `IptvReminderEvents.due`. Only the active profile's: other profiles' alarms are cancelled from the
+  store on a switch, and the receiver checks the source's scope.
 - **Parental**: groups locked per source, hidden until unlocked with the profile's IPTV PIN (PBKDF2 hash);
-  unlock ends on restart or profile switch.
+  unlock ends on restart or profile switch. A locked channel opened directly (reminder, search, recordings) is refused
+  (`IptvLiveStatus.LOCKED`), and its recordings are hidden while locked.
+- **TV screens**: claim focus with `claimIptvFocus` (observed-focus policy) or `claimFocusOrReport`, never
+  `runCatching { requestFocus() }`; secondary text uses `IptvSmallText` (theme `bodySmall`), never < 14 sp. Upstream
+  guard tests (`TvSilentFocusClaimSourceTest`, `TvTypographyReadabilityTest`) enforce both.
 
 ## Testing
 
@@ -69,7 +81,8 @@ follows.
 - Run: `:android-shared:testDebugUnitTest --tests 'org.siloserver.silo.common.iptv.*'` (plus the app tests).
 - Real provider/device checks are still needed for: remote keys (Channel/Last/Info/Guide), guide feel with
   thousands of channels, multiview on low-end boxes, catch-up URL shapes, background recording under OEM battery
-  savers, reminder notifications, file picker.
+  savers, reminder notifications, file picker, the exact-alarm wake-up (Android 12–15, access on and off), playback
+  stopping/resuming when the app is left.
 
 ## Release log
 

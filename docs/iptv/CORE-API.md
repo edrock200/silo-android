@@ -18,9 +18,9 @@ Conventions:
 
 | Symbol | Meaning |
 |---|---|
-| `di.iptvModule` | Koin module: `IptvSecretBox` (Keystore), `IptvDatabase`, `IptvStore`, `IptvHttp`, `IptvScopeProvider` (+ bound as `IptvScopeSource`), `IptvRefreshScheduler`, `IptvRepository`, and a `CoroutineScope` named `IPTV_SCOPE` (SupervisorJob). Needs the apps' `TokenManager`, `ServerRegistry`, `IdentityTransitionBarrier`. |
-| `di.startIptv(koin: Koin, context: Context)` | Call once after `startKoin` (in the existing `runCatching` starters): starts the scope provider, `IptvRepository.start()` (which starts the refresh scheduler) and schedules `IptvRefreshWorker` (6 h). Register the worker in the factories first. |
-| `sync.IptvRefreshWorker(appContext, params, store: IptvStore, scheduler: IptvRefreshScheduler)` | `CoroutineWorker`; build it in `AppWorkerFactory` / `TvWorkerFactory` for `IptvRefreshWorker::class.java.name`. `IptvRefreshWorker.schedule(context)` / `.cancel(context)`. |
+| `di.iptvModule` | Koin module: `IptvSecretBox` (Keystore), `IptvDatabase`, `IptvStore`, `IptvHttp`, `IptvScopeProvider` (+ bound as `IptvScopeSource`), `IptvRefreshScheduler`, `IptvRepository`, and a `CoroutineScope` named `IPTV_SCOPE` (SupervisorJob + `iptvExceptionHandler`, which logs an uncaught failure instead of crashing the app; the repository also catches store failures itself, so an unreadable `iptv.db` means "no Live TV"). Building the database and secret box opens nothing, so `koinInject<IptvRepository>()` on the main thread cannot throw. Needs the apps' `TokenManager`, `ServerRegistry`, `IdentityTransitionBarrier`. |
+| `di.startIptv(koin: Koin, context: Context)` | Call once after `startKoin` (in the existing `runCatching` starters): starts the scope provider, `IptvRepository.start()` (which starts the refresh scheduler) and schedules `IptvRefreshWorker` (6 h) **only when the device has a source** (any profile; cancelled otherwise). Register the worker in the factories first. |
+| `sync.IptvRefreshWorker(appContext, params, store: IptvStore, scheduler: IptvRefreshScheduler)` | `CoroutineWorker`; build it in `AppWorkerFactory` / `TvWorkerFactory` for `IptvRefreshWorker::class.java.name`. `IptvRefreshWorker.schedule(context)` / `.cancel(context)` / `.setScheduled(context, hasSources)` (never throws). The repository schedules it after `addSource` and cancels it when `removeSource` removed the device's last source; the worker cancels itself when it finds none. |
 | `IptvRepository.homeLoaded()` | Call when Home's first load settled: automatic refreshes start 60 s after start AND after this (at most 3 min). |
 
 ## IptvRepository
@@ -41,8 +41,8 @@ Conventions:
 
 | Function | Meaning |
 |---|---|
-| `suspend addSource(config: IptvSourceConfig, refresh: Boolean = true): IptvResult<IptvSource>` | Validates, encrypts, stores; with `refresh` reads channels now, then guide + VOD. Fails `Invalid` without a profile. |
-| `suspend updateSource(sourceId, config): IptvResult<IptvSource>` | Saves settings; a changed address/login/guide list/VOD switch/guide window re-reads (`ALL`). |
+| `suspend addSource(config: IptvSourceConfig, refresh: Boolean = true): IptvResult<IptvSource>` | Validates, encrypts, stores; with `refresh` reads channels now, then guide + VOD. Fails `Invalid` without a profile, `Unknown(IptvRepository.STORAGE_ERROR)` when the Keystore or `iptv.db` refuses the write (the screens show `fork_iptv_ui_error_storage`). |
+| `suspend updateSource(sourceId, config): IptvResult<IptvSource>` | Saves settings; a changed address/login/guide list/VOD switch/guide window re-reads (`ALL`). Storage failure as `addSource`. |
 | `suspend removeSource(sourceId)` | Deletes every row, recording files and the playlist file copy. |
 | `suspend setEnabled(sourceId, enabled: Boolean)` / `suspend reorderSources(ids: List<String>)` | |
 | `suspend importPlaylistFile(uri: Uri): IptvResult<String>` | Copies a picked `content://` playlist into app storage; put the path in `config.m3uFilePath` (type `M3U_FILE`). |
@@ -99,8 +99,14 @@ only when `headers` has none). `IptvSourceConfig.DEFAULT_USER_AGENT = "Silo"`.
 
 ### Parental lock (per profile)
 
-`suspend hasParentalPin()`, `suspend setParentalPin(pin: String?)` (null removes), `suspend unlockParental(pin): Boolean`,
-`lockParental()`. Without a PIN locked groups cannot be unlocked.
+`suspend hasParentalPin()`, `suspend setParentalPin(pin: String?): Boolean` (null removes; false when it could not be
+stored, the screens say so with `fork_iptv_ui_error_pinNotSaved`), `suspend unlockParental(pin): Boolean` (false also when
+the stored PIN cannot be read), `lockParental()`. Without a PIN locked groups cannot be unlocked.
+
+While locked, a channel of a locked group is never played, however it is opened (reminder, search, "Watch now",
+recordings, a stale zapping list): `suspend isChannelLocked(sourceId, channelId)` is true, the live player shows status
+`LOCKED` ("Show locked groups with your IPTV PIN in Live TV", Back leaves), multiview leaves the box empty, and
+`recordings()` leaves out (and `recordingStream` refuses) recordings of locked channels until the groups are shown.
 
 ### Movies and series
 
@@ -125,7 +131,8 @@ Item ids (`IptvItemId.parse/toString`): `m<id>` movie, `s<id>` series, `s<id>.<n
 |---|---|
 | `suspend reminders(): List<IptvReminder>` | Upcoming (and up to 1 h old) reminders, soonest first. |
 | `suspend toggleReminder(sourceId, channelId, programme, channelName = null): Boolean` / `suspend removeReminder(sourceId, channelId, startSec)` | |
-| `suspend recordings(): List<IptvRecording>`, `suspend recording(id)` | Newest first. |
+| `suspend recordings(): List<IptvRecording>`, `suspend recording(id)` | Newest first; without recordings of locked channels while locked. |
+| `suspend remindersOutsideScope(): List<IptvReminder>` | Every other profile's reminders on the device (the scheduler cancels their alarms). |
 | `suspend scheduleRecording(sourceId, channelId, programme, channelName = null, ruleId = null): IptvRecording` | Books (`SCHEDULED`); the same channel + start is booked once. |
 | `suspend putRecording(recording)` | The recorder reports `state`, `path`, `bytes`, `error` (`interrupted`, `missed`, …). |
 | `suspend cancelRecording(id)` (→ `CANCELLED`), `suspend deleteRecording(id)` (row + file) | |
@@ -181,6 +188,9 @@ Builders: `livePlayer(sourceId, channelId, startAtEpochMs = null)`, `vodPlayer(s
   `IptvSyncException`), `xtream(config): XtreamApi`. Reuse `client` for the player's `OkHttpDataSource.Factory`.
 - `sync.IptvSyncWorker(store, http, onProgress, nowMs)`: `importPlaylist(source, withVod = true)`, `importEpg(source)`,
   `importVod(source)`, `rematch(source)`, `guideUrls(source)`; `runIptvRefreshSteps(worker, source, playlist, guide, vod)`.
+  An Xtream live list answered with `[]`, `null` or an empty body fails like an empty M3U ("the playlist has no
+  channels") and keeps the stored channels; an empty movie or series list keeps the stored rows of that kind (when there
+  were some) and records a VOD sync error; on a first read an empty list is stored as empty.
 - `sync.IptvRefreshScheduler(store, http, scope, nowMs, startDelayMs = 60_000, startDeadlineMs = 180_000, checkIntervalMs = 900_000)`:
   `start()`, `homeLoaded()`, `watch(sources)`, `check(source)`, `checkAll()`, `refresh(source, kind)`,
   `refreshAsync(source, kind)`, `status(id)`, `isRunning(id)`, `events: SharedFlow<IptvRefreshEvent>`.
@@ -225,13 +235,14 @@ startAtEpochMs, onExit, onOpenMultiview)`, `TvIptvVodPlayerScreen(target: IptvVo
 
 | Symbol | Meaning |
 |---|---|
-| `IptvLivePlayerViewModel` (Koin `viewModel`) | `start(sourceId, channelId, startAt)`, `state: StateFlow<IptvLiveUiState>` (status LOADING/CONNECTING/PLAYING/RECONNECTING/FAILED/NO_CHANNEL, channels, current, banner, pending digits, `canTimeShift`, `isLive`), `messages` (`IptvPlayerMessage` → `IptvPlayerStrings.message`), `nowNext` (`IptvNowNextCache`), `zap(±1)`, `digit(d)`, `commitDigits()`, `recall()`, `tuneIndex(i)`, `seekBy(ms)`, `seekToFraction(f)`, `goLive()`, `watchFromStart()`, `recordNow()` (books the programme on now), `remindNext()` (toggles a reminder for the next one), `toggleFavorite()`, `handOffToMultiview(): route`, `retry()`, `timeline(): IptvLiveTimeline?`. |
+| `IptvLivePlayerViewModel` (Koin `viewModel`) | `start(sourceId, channelId, startAt)`, `state: StateFlow<IptvLiveUiState>` (status LOADING/CONNECTING/PLAYING/RECONNECTING/FAILED/NO_CHANNEL/LOCKED, channels, current, banner, pending digits, `canTimeShift`, `isLive`), `messages` (`IptvPlayerMessage` → `IptvPlayerStrings.message`), `nowNext` (`IptvNowNextCache`), `zap(±1)`, `digit(d)`, `commitDigits()`, `recall()`, `tuneIndex(i)`, `seekBy(ms)`, `seekToFraction(f)`, `goLive()`, `watchFromStart()`, `recordNow()` (books the programme on now), `remindNext()` (toggles a reminder for the next one), `toggleFavorite()`, `handOffToMultiview(): route`, `retry()`, `timeline(): IptvLiveTimeline?`, `onBackground()` / `onForeground()` (see below). |
 | `IptvVodPlayerViewModel` | `start(IptvVodTarget)`; saves progress every 10 s, at the end and on exit with `IptvProgressMeta.TITLE / SUBTITLE / THUMB` (`title` = movie or series title, `subtitle` = "S1 E2 · Episode", `thumb` = poster/still: **Continue Watching should read these keys**); `nextEpisode`, `playNext()`. |
 | `multiview.IptvMultiviewViewModel` | `start(sourceId?, channelId?)`, `state: StateFlow<MultiviewState>` (layout, tiles, focused, `audioIndex`), `pick(i, channel)`, `remove(i)`, `retry(i)`, `step(±1)`, `toggleLayout()`, `focus(i)`. |
 | `IptvPlayerController(context, IptvHttp.client)` | One ExoPlayer: plain IPTV OkHttp + `setDefaultRequestProperties(headers)` (UA "Silo" only when none), HLS/progressive TS (no DASH module in the app), live TS flags, decoder fallback, FFmpeg audio when it loads, hardware HEVC preferred, audio focus, network wake lock. `open(url, headers, isLive, startPositionMs)`, `tracks(C.TRACK_TYPE_AUDIO/TEXT)`, `selectTrack`, `disableSubtitles`, `state` (phase, error code name only). |
 | `IptvLiveSession.open(backend, channel, probe, atEpochMs?)` | Port of Plezilo's session: `window()`, `streamAt(epochMs)` / `streamUrlAt(offsetMs)` (within 45 s of now = live), `timeline(position)`, `watchFromStartEpochMs(programme)`, `recover()` (1, 2, 4, 8, 15 s, probing). `IptvRepository.asLiveBackend()`, `OkHttpStreamProbe`. |
 | `LiveChannelZapper<T>` | Pure: queued `step`, `digit` (1.8 s timeout, max 5), `commit` (exact number, then prefix; lone 0 = last), `recall`, `syncCurrent`. |
 | `multiview.MultiviewController` / `ExoMultiviewBackend` | Pure box logic (focus = sound, 2 keeps boxes 1–2, reconnect 2/4/8/15 s, gives up after 8) / up to four ExoPlayers (1080p cap for two, 720p for four; one audio focus). |
+| `ui.IptvBackgroundEffect(onBackground, onForeground)` | Every player screen (both apps) passes its view model's `onBackground` / `onForeground`: `ON_STOP` stops live (stream and reconnects; a catch-up position is kept) and multiview (`MultiviewController.pause()` releases every box), pauses VOD and saves its position; the next `ON_START` tunes live again (same channel, same catch-up point), restarts the boxes (`resume()`), and plays VOD on if it was playing. Nothing streams in the background. |
 | `ui.IptvVideoSurface(player)`, `ui.IptvKeepScreenOn(on)`, `ui.IptvGuideText` (clock, span, progress, duration, episode label), `ui.IptvPlayerStrings` | Shared Compose and formatting for both apps (and the guide). |
 
 Keys on TV go through `TvPlayerRemoteKeyBridge` (installed while a player screen is shown), so a Live TV screen
@@ -285,10 +296,23 @@ source stops its running recordings first (`IptvRepository.beforeRemoveSource` h
 
 `record.IptvRecordingService` (`dataSync` foreground service, declared in both app manifests) shows "Silo is recording …"
 / "Silo has a recording due · 21:00". `IptvRecordingForeground` (installed by `startIptv`, `ActivityLifecycleCallbacks`)
-starts it when the **last resumed activity pauses** with a recording running or due within 12 h (an activity that is
-pausing is still visible, so Android 12+ allows the start; from `onStop` on it may be refused), stops it when an
+starts it when the **last resumed activity pauses** with a recording running or due within the arm window (an activity
+that is pausing is still visible, so Android 12+ allows the start; from `onStop` on it may be refused), stops it when an
 activity resumes and nothing records, and when nothing is armed. On Android 15+ the system limits `dataSync` to about
-6 h a day; `onTimeout` stops the service then. Nothing for the UI to do.
+6 h a day; `onTimeout` stops the service then, and no new start is tried until an activity resumed (the system would
+refuse it). Nothing for the UI to do.
+
+**Arm window and wake-up alarm** (`IptvRecorderState.ARM_WINDOW_MS`, `record.IptvRecordingAlarm`,
+`IptvRecordingAlarmReceiver`, declared in both manifests). The service runs only while a recording runs or one starts
+within **20 min**. For a later recording `IptvRecordingForeground` keeps one alarm 10 min before its start
+(`wakeAlarmAtMs`); the receiver starts the service at once and lets the recorder sync. Trade-off: Android 12+ lets a
+broadcast start a foreground service from the background only after an **exact** alarm, which needs the special
+"Alarms & reminders" access. Both apps declare `SCHEDULE_EXACT_ALARM` (no runtime prompt; granted by default on Android
+12–13, off by default on Android 14+ for new installs; `USE_EXACT_ALARM` is not used, Play reserves it for alarm and
+calendar apps). Before Android 12 a `setAndAllowWhileIdle` alarm is enough. When `canScheduleExactAlarms()` is false the
+old behaviour stays: no alarm, and the service is started on leaving the app with a recording due within 12 h (4 h on
+Android 15+, so the daily limit isn't spent before the recording). The app never asks for the access; a user who
+records while away can turn on Settings → Apps → Silo → Alarms & reminders.
 
 ### Reminders
 
@@ -297,7 +321,10 @@ activity resumes and nothing records, and when nothing is armed. On Android 15+ 
 
 - **Phone**, notifications allowed: an inexact `AlarmManager.setWindow` alarm (no exact-alarm permission) shows a
   notification ("Starting now on …"), also while the app is closed; alarms are re-armed at every app start (no boot
-  receiver). Only the active profile's reminders are armed (a profile switch re-arms). Tapping it opens the app with
+  receiver). Only the active profile's reminders are armed: on a profile switch (or the first sync of a process) the
+  alarms of every other profile's stored reminders are cancelled (`remindersOutsideScope`), and the receiver shows a
+  reminder only when its source belongs to the active profile (re-read like `IptvScopeProvider` when the alarm started
+  the process; unknown → not shown, the reminder stays for its profile's in-app tick). Tapping it opens the app with
   `IptvReminderIntents.EXTRA_IPTV_SOURCE` / `EXTRA_IPTV_CHANNEL` / `EXTRA_IPTV_START`; `MainActivity` hands them to
   `IptvReminderIntents.handle(intent)` (wired), which emits **`IptvReminderEvents.openRequests: SharedFlow<IptvChannelRef>`**
   (replayed). The phone UI must collect it (e.g. in `AppNavigation`), navigate to `IptvRoutes.livePlayer(ref.sourceId,
