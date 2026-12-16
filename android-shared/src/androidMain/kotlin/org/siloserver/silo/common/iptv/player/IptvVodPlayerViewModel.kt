@@ -155,7 +155,8 @@ class IptvVodPlayerViewModel(
             }
             is IptvResult.Ok -> {
                 request = r.value
-                val resume = target.resumeMs?.takeIf { it != IptvRoutes.NONE && it > 0 }
+                // No resumeMs: the saved position; 0: from the beginning.
+                val resume = target.resumeMs?.takeIf { it != IptvRoutes.NONE }?.coerceAtLeast(0)
                     ?: repository.progress(target.sourceId, target.itemId)?.takeIf { !it.watched }?.positionMs
                     ?: 0L
                 controller.open(r.value.url, r.value.headers, isLive = false, startPositionMs = resume)

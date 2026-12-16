@@ -192,3 +192,47 @@ Builders: `livePlayer(sourceId, channelId, startAtEpochMs = null)`, `vodPlayer(s
 - `IptvLog.d/i/w(message)` (prefix `[iptv]`, redacted), `IptvRedactor.register/redact/describe`.
 - Tests: `androidUnitTest/.../iptv/FakeIptvProvider.kt` (MockWebServer provider; `memoryIptvStore()`,
   `TestSecretBox`, `m3uSource(base)`, `xtreamSource(base)`).
+
+## Player (live, VOD/recordings, multiview)
+
+Package `org.siloserver.silo.common.iptv.player` (android-shared) plus one screen package per app. The Live TV tab
+screens only **navigate**; they never build players.
+
+### Opening a player (what the Live TV tab calls)
+
+| To open | Navigate to |
+|---|---|
+| A channel live (zapping across `shownChannels()`) | `navController.navigate(IptvRoutes.livePlayer(sourceId, channelId))` |
+| A past programme of a catch-up channel (guide grid, details sheet "Watch") | `IptvRoutes.livePlayer(sourceId, channelId, startAtEpochMs = programme.startSec * 1000)`; outside the archive the player says so and plays live |
+| A movie or episode (`m…` / `e…`) | `IptvRoutes.vodPlayer(sourceId, itemId)` (no `resumeMs`: resumes from `IptvProgress`; `resumeMs = 0`: from the beginning) |
+| A finished recording | `IptvRoutes.recordingPlayer(recording.id)` |
+| The multiview, empty or with a first channel | `IptvRoutes.multiview()` / `IptvRoutes.multiview(sourceId, channelId)` |
+
+Registered by one call in each app's outer NavHost: TV `NavGraphBuilder.tvIptvPlayerGraph(navController)`
+(`org.siloserver.silo.tv.ui.screens.livetv.player`, in `TvAppNavigation.kt`), phone
+`NavGraphBuilder.phoneIptvPlayerGraph(navController)` (`org.siloserver.silo.android.ui.screens.livetv.player`, in
+`AppNavigation.kt`). They register `LIVE_PLAYER`, `VOD_PLAYER`, `RECORDING_PLAYER`, `MULTIVIEW`; the UI task's
+`tvIptvGraph` / `phoneIptvGraph` must **not** register these four again. The player's "Multiview" button replaces the
+player with the multiview (`popUpTo(LIVE_PLAYER) { inclusive = true }`).
+
+Composables (each takes `onExit`; the graph passes `popBackStack`): TV `TvIptvLivePlayerScreen(sourceId, channelId,
+startAtEpochMs, onExit, onOpenMultiview)`, `TvIptvVodPlayerScreen(target: IptvVodTarget, onExit)`,
+`TvMultiviewScreen(sourceId?, channelId?, onExit)`; phone `IptvLivePlayerScreen(...)`, `IptvVodPlayerScreen(...)`,
+`MultiviewScreen(...)` with the same parameters. `IptvVodTarget.Item(sourceId, itemId, resumeMs?)` /
+`IptvVodTarget.Recording(recordingId)`.
+
+### Shared pieces
+
+| Symbol | Meaning |
+|---|---|
+| `IptvLivePlayerViewModel` (Koin `viewModel`) | `start(sourceId, channelId, startAt)`, `state: StateFlow<IptvLiveUiState>` (status LOADING/CONNECTING/PLAYING/RECONNECTING/FAILED/NO_CHANNEL, channels, current, banner, pending digits, `canTimeShift`, `isLive`), `messages` (`IptvPlayerMessage` → `IptvPlayerStrings.message`), `nowNext` (`IptvNowNextCache`), `zap(±1)`, `digit(d)`, `commitDigits()`, `recall()`, `tuneIndex(i)`, `seekBy(ms)`, `seekToFraction(f)`, `goLive()`, `watchFromStart()`, `recordNow()` (books the programme on now), `remindNext()` (toggles a reminder for the next one), `toggleFavorite()`, `handOffToMultiview(): route`, `retry()`, `timeline(): IptvLiveTimeline?`. |
+| `IptvVodPlayerViewModel` | `start(IptvVodTarget)`; saves progress every 10 s, at the end and on exit with `IptvProgressMeta.TITLE / SUBTITLE / THUMB` (`title` = movie or series title, `subtitle` = "S1 E2 · Episode", `thumb` = poster/still: **Continue Watching should read these keys**); `nextEpisode`, `playNext()`. |
+| `multiview.IptvMultiviewViewModel` | `start(sourceId?, channelId?)`, `state: StateFlow<MultiviewState>` (layout, tiles, focused, `audioIndex`), `pick(i, channel)`, `remove(i)`, `retry(i)`, `step(±1)`, `toggleLayout()`, `focus(i)`. |
+| `IptvPlayerController(context, IptvHttp.client)` | One ExoPlayer: plain IPTV OkHttp + `setDefaultRequestProperties(headers)` (UA "Silo" only when none), HLS/progressive TS (no DASH module in the app), live TS flags, decoder fallback, FFmpeg audio when it loads, hardware HEVC preferred, audio focus, network wake lock. `open(url, headers, isLive, startPositionMs)`, `tracks(C.TRACK_TYPE_AUDIO/TEXT)`, `selectTrack`, `disableSubtitles`, `state` (phase, error code name only). |
+| `IptvLiveSession.open(backend, channel, probe, atEpochMs?)` | Port of Plezilo's session: `window()`, `streamAt(epochMs)` / `streamUrlAt(offsetMs)` (within 45 s of now = live), `timeline(position)`, `watchFromStartEpochMs(programme)`, `recover()` (1, 2, 4, 8, 15 s, probing). `IptvRepository.asLiveBackend()`, `OkHttpStreamProbe`. |
+| `LiveChannelZapper<T>` | Pure: queued `step`, `digit` (1.8 s timeout, max 5), `commit` (exact number, then prefix; lone 0 = last), `recall`, `syncCurrent`. |
+| `multiview.MultiviewController` / `ExoMultiviewBackend` | Pure box logic (focus = sound, 2 keeps boxes 1–2, reconnect 2/4/8/15 s, gives up after 8) / up to four ExoPlayers (1080p cap for two, 720p for four; one audio focus). |
+| `ui.IptvVideoSurface(player)`, `ui.IptvKeepScreenOn(on)`, `ui.IptvGuideText` (clock, span, progress, duration, episode label), `ui.IptvPlayerStrings` | Shared Compose and formatting for both apps (and the guide). |
+
+Keys on TV go through `TvPlayerRemoteKeyBridge` (installed while a player screen is shown), so a Live TV screen
+needs no key code of its own for the player. Strings: `fork_iptv_player_*`.
