@@ -161,6 +161,32 @@ class MultiviewControllerTest {
     }
 
     @Test
+    fun pauseInTheBackgroundStopsEveryBoxAndItsReconnectsAndResumeRestartsThem() = runTest {
+        val backend = FakeBackend()
+        val c = controller(backend, listOf(channel("a"), channel("b")))
+        c.start()
+        runCurrent()
+        val a = backend.idOf("a")
+        // A box is reconnecting when the app goes to the background.
+        backend.flow.emit(MultiviewTileEvent(a, MultiviewTileEventKind.ERROR, code = "ERROR_CODE_IO_NETWORK_CONNECTION_FAILED"))
+        runCurrent()
+        c.pause()
+        assertTrue(c.isPaused)
+        assertTrue(backend.live.isEmpty(), "every player released")
+        backend.opened.clear()
+        advanceTimeBy(100); runCurrent()
+        assertTrue(backend.opened.isEmpty(), "no reconnect runs in the background")
+        assertEquals(listOf("a", "b"), c.state.value.tiles.take(2).map { it.channel?.channel?.id }, "the channels stay assigned")
+
+        c.resume()
+        runCurrent()
+        assertEquals(2, backend.live.size)
+        assertTrue(backend.opened.values.any { it.endsWith("/a.ts") } && backend.opened.values.any { it.endsWith("/b.ts") })
+        assertEquals(1f, backend.volumes[backend.idOf("a")], "the focused box has the sound again")
+        c.close()
+    }
+
+    @Test
     fun aDroppedBoxReconnectsWithBackOff() = runTest {
         val backend = FakeBackend()
         val c = controller(backend, listOf(channel("a")))

@@ -1,5 +1,6 @@
 package org.siloserver.silo.tv.ui.screens.livetv.player
 
+import org.siloserver.silo.common.iptv.ui.IptvBackgroundEffect
 import org.siloserver.silo.tv.ui.screens.livetv.IptvSmallText
 import org.siloserver.silo.tv.ui.screens.livetv.claimIptvFocus
 import android.view.KeyEvent
@@ -123,6 +124,8 @@ fun TvIptvLivePlayerScreen(
         viewModel.messages.collect { Toast.makeText(context, IptvPlayerStrings.message(context, it), Toast.LENGTH_SHORT).show() }
     }
     IptvKeepScreenOn(state.status == IptvLiveStatus.PLAYING || state.status == IptvLiveStatus.CONNECTING || state.status == IptvLiveStatus.RECONNECTING)
+    // Nothing streams in the background: stop on ON_STOP, resume on ON_START.
+    IptvBackgroundEffect(onBackground = viewModel::onBackground, onForeground = viewModel::onForeground)
 
     // The seek bar and "behind live" follow the player.
     val showsTime = overlay == LiveOverlay.CONTROLS || state.bannerVisible || state.pendingSeekEpochMs != null

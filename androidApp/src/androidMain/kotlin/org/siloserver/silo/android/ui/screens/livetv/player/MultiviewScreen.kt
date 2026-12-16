@@ -1,5 +1,6 @@
 package org.siloserver.silo.android.ui.screens.livetv.player
 
+import org.siloserver.silo.common.iptv.ui.IptvBackgroundEffect
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -80,6 +81,8 @@ fun MultiviewScreen(
     var pickerFor by remember { mutableStateOf<Int?>(null) }
     IptvPhoneFullScreen()
     IptvKeepScreenOn(state.tiles.any { it.channel != null })
+    // Nothing streams in the background: stop on ON_STOP, resume on ON_START.
+    IptvBackgroundEffect(onBackground = viewModel::onBackground, onForeground = viewModel::onForeground)
 
     Column(Modifier.fillMaxSize().background(Color.Black).padding(8.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {

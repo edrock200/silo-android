@@ -1,5 +1,6 @@
 package org.siloserver.silo.android.ui.screens.livetv.player
 
+import org.siloserver.silo.common.iptv.ui.IptvBackgroundEffect
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -80,6 +81,8 @@ fun IptvVodPlayerScreen(
 
     IptvPhoneFullScreen()
     IptvKeepScreenOn(playback.isPlaying || playback.phase == IptvPlaybackState.Phase.BUFFERING)
+    // Nothing streams in the background: stop on ON_STOP, resume on ON_START.
+    IptvBackgroundEffect(onBackground = viewModel::onBackground, onForeground = viewModel::onForeground)
     LaunchedEffect(state.finished) { if (state.finished) onExit() }
     LaunchedEffect(Unit) {
         while (true) {

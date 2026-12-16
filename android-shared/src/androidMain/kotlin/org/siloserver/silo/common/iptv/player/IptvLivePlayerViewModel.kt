@@ -99,6 +99,8 @@ class IptvLivePlayerViewModel(
     private var bannerJob: Job? = null
     private var seekJob: Job? = null
     private var recoverCycles = 0
+    private var backgrounded = false
+    private var resumeAtEpochMs: Long? = null
 
     init {
         viewModelScope.launch {
@@ -207,6 +209,8 @@ class IptvLivePlayerViewModel(
             result = IptvLiveSession.open(backend, channel, probe, null)
         }
         if (_state.value.channel != channel) return true
+        // The app went to the background while the channel opened: [onForeground] tunes it again.
+        if (backgrounded) return true
         when (result) {
             is IptvResult.Failed -> {
                 session = null
@@ -232,6 +236,7 @@ class IptvLivePlayerViewModel(
     }
 
     private fun onDropped(code: String?) {
+        if (backgrounded) return
         val s = session ?: return
         if (recoverJob?.isActive == true) return
         _state.update { it.copy(errorCode = code) }
@@ -246,6 +251,40 @@ class IptvLivePlayerViewModel(
             if (session !== s) return@launch
             controller.open(s.playing)
         }
+    }
+
+    // ---- background ---------------------------------------------------------------
+
+    /**
+     * The app left the screen (ON_STOP): stop the stream and every reconnect,
+     * remembering where a catch-up stream was. Nothing plays in the background.
+     */
+    fun onBackground() {
+        if (backgrounded) return
+        backgrounded = true
+        recoverJob?.cancel()
+        seekJob?.cancel()
+        tuneJob?.cancel()
+        bannerJob?.cancel()
+        val s = session
+        resumeAtEpochMs = s?.takeIf { !it.playing.isLive }?.positionEpochMs(controller.positionMs)
+        controller.stop()
+        IptvLog.i("live player stopped in the background")
+    }
+
+    /** Back on screen (ON_START): tune the channel again, live or at the catch-up point it was at. */
+    fun onForeground() {
+        if (!backgrounded) return
+        backgrounded = false
+        val at = resumeAtEpochMs
+        resumeAtEpochMs = null
+        val channel = _state.value.channel ?: return
+        when (_state.value.status) {
+            IptvLiveStatus.NO_CHANNEL, IptvLiveStatus.LOCKED, IptvLiveStatus.LOADING -> return
+            else -> Unit
+        }
+        tuneJob?.cancel()
+        tuneJob = viewModelScope.launch { tune(channel, at) }
     }
 
     /** Try again after a failure (same channel, same point). */

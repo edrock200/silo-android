@@ -1,5 +1,6 @@
 package org.siloserver.silo.android.ui.screens.livetv.player
 
+import org.siloserver.silo.common.iptv.ui.IptvBackgroundEffect
 import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -118,6 +119,8 @@ fun IptvLivePlayerScreen(
 
     IptvPhoneFullScreen()
     IptvKeepScreenOn(state.status == IptvLiveStatus.PLAYING || state.status == IptvLiveStatus.CONNECTING || state.status == IptvLiveStatus.RECONNECTING)
+    // Nothing streams in the background: stop on ON_STOP, resume on ON_START.
+    IptvBackgroundEffect(onBackground = viewModel::onBackground, onForeground = viewModel::onForeground)
     LaunchedEffect(Unit) {
         viewModel.messages.collect { Toast.makeText(context, IptvPlayerStrings.message(context, it), Toast.LENGTH_SHORT).show() }
     }

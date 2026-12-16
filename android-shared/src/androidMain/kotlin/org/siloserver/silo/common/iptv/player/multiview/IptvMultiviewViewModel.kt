@@ -94,6 +94,16 @@ class IptvMultiviewViewModel(
         pick(index, list[next])
     }
 
+    /** The app left the screen (ON_STOP): stop every box and its reconnects. */
+    fun onBackground() {
+        viewModelScope.launch { controller.pause() }
+    }
+
+    /** Back on screen (ON_START): start the boxes again. */
+    fun onForeground() {
+        viewModelScope.launch { controller.resume() }
+    }
+
     override fun onCleared() {
         val c = controller
         // The players must be released on the main thread even though viewModelScope is gone.

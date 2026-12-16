@@ -73,6 +73,7 @@ class MultiviewController(
     private var layout = startLayout
     private var focused = 0
     private var closed = false
+    private var paused = false
     private val eventsJob: Job
 
     private val _state = MutableStateFlow(snapshot())
@@ -172,7 +173,7 @@ class MultiviewController(
     private suspend fun play(index: Int) {
         val tile = tiles[index]
         val channel = tile.channel ?: return
-        if (closed) return
+        if (closed || paused) return
         tile.retry?.cancel()
         val generation = ++tile.generation
         tile.status = if (tile.failures > 0) MultiviewTileStatus.RECONNECTING else MultiviewTileStatus.LOADING
@@ -210,7 +211,35 @@ class MultiviewController(
         publish()
     }
 
-    private fun current(tile: Tile, generation: Int) = !closed && tile.generation == generation
+    private fun current(tile: Tile, generation: Int) = !closed && !paused && tile.generation == generation
+
+    /** Whether [pause] stopped the boxes (the app is in the background). */
+    val isPaused: Boolean get() = paused
+
+    /**
+     * The app went to the background: stop every box and its reconnects and
+     * release the players (no stream, no wake lock). The channels stay
+     * assigned; [resume] starts them again.
+     */
+    suspend fun pause() {
+        if (closed || paused) return
+        paused = true
+        for (tile in tiles) {
+            release(tile)
+            if (tile.channel != null) tile.status = MultiviewTileStatus.LOADING
+        }
+        IptvLog.i("multiview paused in the background")
+        publish()
+    }
+
+    /** Back in the foreground: start every box that has a channel again. */
+    suspend fun resume() {
+        if (closed || !paused) return
+        paused = false
+        for (tile in tiles) tile.failures = 0
+        start()
+        publish()
+    }
 
     private fun scheduleRetry(index: Int) {
         val tile = tiles[index]

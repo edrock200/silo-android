@@ -1,5 +1,6 @@
 package org.siloserver.silo.tv.ui.screens.livetv.player
 
+import org.siloserver.silo.common.iptv.ui.IptvBackgroundEffect
 import org.siloserver.silo.tv.ui.screens.livetv.IptvSmallText
 import org.siloserver.silo.tv.ui.screens.livetv.claimIptvFocus
 import android.view.KeyEvent
@@ -88,6 +89,8 @@ fun TvMultiviewScreen(
     val boxFocus = remember { List(4) { FocusRequester() } }
 
     IptvKeepScreenOn(state.tiles.any { it.channel != null })
+    // Nothing streams in the background: stop on ON_STOP, resume on ON_START.
+    IptvBackgroundEffect(onBackground = viewModel::onBackground, onForeground = viewModel::onForeground)
     LaunchedEffect(Unit) {
         claimIptvFocus { boxFocus[0] }
     }

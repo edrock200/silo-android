@@ -232,6 +232,14 @@ class IptvPlayerController(
         _state.update { it.copy(phase = IptvPlaybackState.Phase.IDLE, isPlaying = false) }
     }
 
+    /** Pause or resume without dropping the stream (VOD in the background). */
+    fun setPlaying(playing: Boolean) {
+        if (!released) player.playWhenReady = playing
+    }
+
+    /** Whether playback is meant to run (playing or buffering towards it). */
+    val playWhenReady: Boolean get() = !released && player.playWhenReady
+
     fun togglePlayPause() {
         if (player.playbackState == Player.STATE_ENDED) player.seekTo(0)
         player.playWhenReady = !player.playWhenReady

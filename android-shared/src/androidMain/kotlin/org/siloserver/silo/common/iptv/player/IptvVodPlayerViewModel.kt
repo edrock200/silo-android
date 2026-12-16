@@ -74,6 +74,8 @@ class IptvVodPlayerViewModel(
     private var request: IptvStreamRequest? = null
     private var saveJob: Job? = null
     private var promptDismissed = false
+    private var backgrounded = false
+    private var resumeOnForeground = false
 
     init {
         viewModelScope.launch {
@@ -204,6 +206,23 @@ class IptvVodPlayerViewModel(
         appScope.launch {
             runCatching { repository.saveProgress(item.sourceId, item.itemId, position, duration, values) }
         }
+    }
+
+    /** The app left the screen (ON_STOP): pause and save the position. */
+    fun onBackground() {
+        if (backgrounded) return
+        backgrounded = true
+        resumeOnForeground = controller.playWhenReady
+        controller.setPlaying(false)
+        if (!_state.value.failed) saveProgress(controller.positionMs, controller.durationMs)
+    }
+
+    /** Back on screen (ON_START): play on if it was playing. */
+    fun onForeground() {
+        if (!backgrounded) return
+        backgrounded = false
+        if (resumeOnForeground) controller.setPlaying(true)
+        resumeOnForeground = false
     }
 
     fun retry() {
