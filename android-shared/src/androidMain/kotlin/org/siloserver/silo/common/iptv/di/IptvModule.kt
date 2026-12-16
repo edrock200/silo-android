@@ -31,6 +31,7 @@ val IPTV_SCOPE = named("iptvScope")
  */
 val iptvModule = module {
     includes(iptvPlayerModule)
+    includes(iptvRecordingModule)
     single<CoroutineScope>(IPTV_SCOPE) { CoroutineScope(SupervisorJob() + Dispatchers.Default) }
     single<IptvSecretBox> { KeystoreIptvSecretBox() }
     single { IptvDatabase(androidContext()) }
@@ -52,6 +53,7 @@ fun startIptv(koin: Koin, context: Context) {
         val scope = koin.get<CoroutineScope>(IPTV_SCOPE)
         koin.get<IptvScopeProvider>().start(scope)
         koin.get<IptvRepository>().start()
+        startIptvRecording(koin, context)
         IptvRefreshWorker.schedule(context)
     }.onFailure { IptvLog.w("not started (${IptvRedactor.describe(it)})") }
 }

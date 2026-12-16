@@ -251,9 +251,13 @@ class IptvRepository(
         return IptvResult.Ok(next)
     }
 
+    /** Called before a source is removed (the recorder stops its running recordings). */
+    @Volatile var beforeRemoveSource: (suspend (sourceId: String) -> Unit)? = null
+
     /** Remove a source with every row and recording file it has. */
     suspend fun removeSource(sourceId: String) {
         val source = sourceOf(sourceId) ?: withContext(io) { store.source(sourceId) } ?: return
+        beforeRemoveSource?.let { hook -> runCatching { hook(sourceId) } }
         withContext(io) {
             for (path in store.recordingPaths(sourceId)) runCatching { File(path).delete() }
             store.deleteSource(sourceId)

@@ -236,3 +236,78 @@ startAtEpochMs, onExit, onOpenMultiview)`, `TvIptvVodPlayerScreen(target: IptvVo
 
 Keys on TV go through `TvPlayerRemoteKeyBridge` (installed while a player screen is shown), so a Live TV screen
 needs no key code of its own for the player. Strings: `fork_iptv_player_*`.
+
+## Recording and reminders
+
+Packages `record` and `remind` (android-shared), wired by `di.iptvRecordingModule` (included by `iptvModule`) and
+started from `startIptv` (`startIptvRecording`). Get the classes with `koinInject()`. Times as above: programme and
+recording `startSec`/`stopSec` in epoch **seconds**.
+
+### Booking and editing (UI calls)
+
+| Call | Meaning |
+|---|---|
+| `IptvRepository.scheduleRecording(sourceId, channelId, programme, channelName)` | "Record" one airing. The recorder picks it up (it follows `dataRevision`); a programme already on air starts at once. |
+| `record.IptvSeriesRules.create(repository.newRule(sourceId, programme.title, channelId, channelName, anyChannel, newOnly, keepLast)): Int` | "Record series": saves the rule and books every matching future airing (returns how many). |
+| `IptvSeriesRules.update(rule.copy(...)): Int` | Edit (any channel / new only / keep last): drops the rule's scheduled airings, books afresh, applies keep-last. |
+| `IptvSeriesRules.delete(ruleId)` | Deletes the rule; its scheduled airings become cancelled, finished recordings stay. |
+| `IptvRepository.rules()` | The profile's rules (to list and edit). Do **not** call `saveRule`/`deleteRule` directly for edits: use `IptvSeriesRules`. |
+| `record.IptvRecorder.stop(id)` | Stop a running recording (what it recorded is kept: `COMPLETED`), or cancel a scheduled one (`CANCELLED`, never re-booked by a rule). |
+| `IptvRecorder.delete(id)` | Delete a recording and its file (stops it first when running). Use instead of `IptvRepository.deleteRecording`. |
+| `IptvRepository.recordings()` / `recordingStream(id)` | List (newest first) and play (`file://`, route `IptvRoutes.recordingPlayer(id)`). |
+
+Series rules match the stored guide by exact (case-insensitive) title on the rule's channel, or with `anyChannel` on
+any channel of the source with the same guide key (not hidden, not in a hidden or locked group). `newOnly` needs XMLTV
+`<new/>` (Xtream's short guide has none). An episode is booked once per rule (`ep:<label>` else `sub:<sub-title>` else
+`at:<start>`); a channel + start already booked is never booked again. Rules expand on create/edit, after every source
+refresh and at start-up. `keepLast` (0 = all) deletes the oldest completed recordings of the rule after each success.
+
+### Recorder state (badges)
+
+`IptvRecorder.state: StateFlow<IptvRecorderState>` — `active: List<IptvActiveRecording(id, sourceId, channelId, title,
+startSec, stopSec, bytes)>` (bytes refresh about every 2 s) and `next: IptvRecording?`; helpers `isRecording(id)`,
+`isRecordingChannel(sourceId, channelId)` (red dot on a channel row / guide cell / player banner), `isArmed(nowMs)`. The
+state covers **every profile on the device**: filter by `repository.sources` ids before showing. Row state and progress
+in the list come from `repository.recordings()` (reload on `dataRevision`; bytes are stored every 30 s without a bump,
+so show `state.active[...].bytes` for a running one).
+
+Strings: `IptvRecorder.stateText(state)` and `IptvRecorder.errorText(recording.error)` give `fork_iptv_rec_*` ids
+(`interrupted`, `missed`, `channel unavailable`, `stream failed`, `nothing recorded`). `fork_iptv_rec_closedHint`
+explains that a recording due while Silo is closed is missed (show it once after booking).
+
+Behaviour: TS copied byte for byte with reconnects (back-off 1–30 s, gives up after 6 failures in a row); HLS follows the
+highest-BANDWIDTH variant and appends each new segment once (encrypted segments are copied as fetched). Files are
+`<filesDir>/iptv_recordings/<id>.ts`. A partial wake lock is held while recording. Recordings run while the process
+lives; `restore()` at start-up marks cut-off ones `failed/interrupted` and missed ones `failed/missed`. Removing a
+source stops its running recordings first (`IptvRepository.beforeRemoveSource` hook).
+
+### Background service
+
+`record.IptvRecordingService` (`dataSync` foreground service, declared in both app manifests) shows "Silo is recording …"
+/ "Silo has a recording due · 21:00". `IptvRecordingForeground` (installed by `startIptv`, `ActivityLifecycleCallbacks`)
+starts it when the **last resumed activity pauses** with a recording running or due within 12 h (an activity that is
+pausing is still visible, so Android 12+ allows the start; from `onStop` on it may be refused), stops it when an
+activity resumes and nothing records, and when nothing is armed. On Android 15+ the system limits `dataSync` to about
+6 h a day; `onTimeout` stops the service then. Nothing for the UI to do.
+
+### Reminders
+
+`remind.IptvReminderScheduler` (started by `startIptv`). Set and clear reminders with `IptvRepository.toggleReminder` /
+`removeReminder` as before; the scheduler follows `dataRevision`. A reminder fires 60 s before the start.
+
+- **Phone**, notifications allowed: an inexact `AlarmManager.setWindow` alarm (no exact-alarm permission) shows a
+  notification ("Starting now on …"), also while the app is closed; alarms are re-armed at every app start (no boot
+  receiver). Only the active profile's reminders are armed (a profile switch re-arms). Tapping it opens the app with
+  `IptvReminderIntents.EXTRA_IPTV_SOURCE` / `EXTRA_IPTV_CHANNEL` / `EXTRA_IPTV_START`; `MainActivity` hands them to
+  `IptvReminderIntents.handle(intent)` (wired), which emits **`IptvReminderEvents.openRequests: SharedFlow<IptvChannelRef>`**
+  (replayed). The phone UI must collect it (e.g. in `AppNavigation`), navigate to `IptvRoutes.livePlayer(ref.sourceId,
+  ref.channelId)` when the ref's source belongs to `repository.sources` (else ignore), and call
+  `IptvReminderEvents.consumeOpenRequest()`.
+- **TV**, and a phone with notifications off: while the app runs, a 20 s tick emits **`IptvReminderEvents.due:
+  SharedFlow<IptvReminder>`** (not replayed). The UI shows a dialog (`IptvReminder.title`, `channelName`,
+  `fork_iptv_remind_starting` / `fork_iptv_remind_startingOn`) with **Watch now** (`fork_iptv_remind_watchNow` →
+  `livePlayer(sourceId, channelId)`) and **Dismiss** (`fork_iptv_remind_dismiss`). Collect it at the app root (TV:
+  `TvAppNavigation`; phone: `AppNavigation`).
+
+A fired reminder is removed from the store (screens reload on `dataRevision`); one whose programme already ended is only
+removed.
