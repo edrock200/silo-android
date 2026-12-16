@@ -311,3 +311,29 @@ activity resumes and nothing records, and when nothing is armed. On Android 15+ 
 
 A fired reminder is removed from the store (screens reload on `dataRevision`); one whose programme already ended is only
 removed.
+
+## TV UI
+
+Package `org.siloserver.silo.tv.ui.screens.livetv` (androidTvApp). Strings `fork_iptv_tv_*` (one block in
+`strings_fork.xml`). Logos and posters load through the app's Coil loader: `SiloOkHttp.imageClient` carries no Silo
+credentials and its `localRoute()` TLS pins only the Silo server's local address, every other host gets the platform's
+trust (checked in `LocalRouteTls`), so no `IptvImages` loader was needed.
+
+| Screen / piece | File | Notes |
+|---|---|---|
+| Live TV tab | `TvLiveTvScreen.kt`, `TvLiveTvViewModel.kt` | Sub-tabs Guide, Channels, Favorites, Recordings, Movies, Series (VOD tabs only with `vodCounts` > 0); group bar (All, Favorites, Recents, groups, Show/Hide locked); Multiview chip. Shell contract as `TvCalendarScreen` (`focusRequest`, `onInitialContentFocus`, `onMoveUpToMenu`, `onContentUpFallbackChanged`). |
+| Guide grid | `TvGuideGrid.kt`, pure maths `TvGuideModel.kt` (`TvGuideLayout`, `TvLiveGroups`, tested in `TvGuideModelTest`) | One focusable owns the grid and moves a cursor (row + anchor time); only visible rows ± 4 load `schedule` (wider window, cached ≤ 300 rows) and are reported with `guideRowsShown`; reloads on `dataRevision`/`guideRevision`. Keys: arrows, Channel/Page ± (page), FF/REW (± 2 h), OK details, hold OK / Menu favourite. Up is routed by the screen's up fallback. |
+| Programme details, series rule, generic modal | `TvIptvDialogs.kt` | Watch / Watch from start / Watch (catch-up) / Record / Cancel recording / Record series (`IptvSeriesRules.create`) / Remind. |
+| Channels / Favorites lists | `TvLiveChannelList.kt` | Now/next for visible rows; recording dot from `IptvRecorder.state`; Favorites: hold OK → move up/down/remove. |
+| Recordings | `TvLiveRecordings.kt` | Running, scheduled, recorded, failed (reason), series rules (edit via `IptvSeriesRules.update`, delete). |
+| Movies / Series | `TvLiveVod.kt`, pages `TvIptvVodDetail.kt` | Sort, search, source and category chips, Continue Watching (reads `IptvProgressMeta`), paged poster grid. |
+| Settings → Live TV | `TvIptvSettingsPane.kt` (category `TvSettingsCategory.LiveTv`) | Sources (status, settings, refresh, on/off, move), Add source, IPTV PIN, Show locked groups. |
+| Add source, source settings, editors | `TvIptvSourceScreens.kt`, `TvIptvEditors.kt`, scaffold `TvIptvPage.kt` | Text entry via `TvTextInputDialog` (platform IME), choices via `TvSettingsPickerSheet`. TV offers M3U address and Xtream (no file picker). |
+| Home strip, search rows | `TvIptvHomeAndSearch.kt` | `TvIptvHomeFrame` puts "Favorite channels" above the Skyline feed and wraps the feed's Up fallback (feed top row → strip → bar); `rememberTvIptvSearch` + `TvIptvSearchRows` under the people row. |
+| Outer routes + app hooks | `TvIptvGraph.kt` | `tvIptvGraph(navController)` registers `ADD_SOURCE`, `SOURCE_SETTINGS`, `GROUP_EDITOR`, `CHANNEL_EDITOR`, `MOVIE_DETAIL`, `SERIES_DETAIL`. `TvIptvAppHost(navController)` navigates `TvIptvNav.open(route)` requests from the shell and shows `IptvReminderEvents.due` as a dialog. |
+
+Hooks in upstream files: `TvRootDestination.LiveTv`; `visibleTvRoots(..., showLiveTv)`; `TvTopMenuBar` (focus case,
+requester, tab); `TvMainRoute.LiveTv` (`main/livetv`); `TvMainShell` (`hasLiveTv` → roots, `shellComposable`, route↔root,
+Calendar-style focus hand-off); `TvAppNavigation` (`TvIptvAppHost`, `tvIptvGraph`); `TvSettingsScreen` (enum entry +
+pane branch); `TvHomeScreen` (`TvIptvHomeLoaded`, `TvIptvHomeFrame` around the feed); `TvSearchScreen`
+(`rememberTvIptvSearch`, focus precedence, rows in the people slot).

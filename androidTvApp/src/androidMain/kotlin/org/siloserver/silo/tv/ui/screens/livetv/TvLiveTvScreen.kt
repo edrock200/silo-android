@@ -151,8 +151,10 @@ fun TvLiveTvScreen(
     val showBar = tab == TvLiveTab.Guide || tab == TvLiveTab.Channels
 
     fun focusHeader(): Boolean {
-        val target = if (showBar && zone == LiveZone.Content) barFirst else tabRequesters.getValue(tab)
-        return runCatching { target.requestFocus() }.getOrDefault(false)
+        val tabRequester = tabRequesters.getValue(tab)
+        // The bar's first chip may be scrolled out of composition: then the sub-tab.
+        if (showBar && zone == LiveZone.Content && runCatching { barFirst.requestFocus() }.getOrDefault(false)) return true
+        return runCatching { tabRequester.requestFocus() }.getOrDefault(false)
     }
 
     // Shell hand-off: selecting the tab in the bar lands on the selected sub-tab.
