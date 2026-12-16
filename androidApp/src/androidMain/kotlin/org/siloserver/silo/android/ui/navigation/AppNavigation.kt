@@ -78,6 +78,8 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navDeepLink
 import androidx.navigation.navArgument
+import org.siloserver.silo.android.ui.screens.livetv.phoneIptvGraph
+import org.siloserver.silo.android.ui.screens.livetv.player.phoneIptvPlayerGraph
 import kotlinx.coroutines.flow.map
 import org.siloserver.silo.android.cast.GoogleCastMiniBar
 import org.siloserver.silo.android.cast.SiloCastController
@@ -1644,6 +1646,7 @@ fun AppNavigation(
                 onNavigateToDiagnostics = {
                     navController.navigate(Route.Diagnostics.route)
                 },
+                onOpenLiveTv = { navController.navigate(org.siloserver.silo.common.iptv.IptvRoutes.SETTINGS) }, // fork: IPTV
                 onLoggedOut = {
                     navController.navigate(serverRegistry.routeAfterSignOut()) {
                         popUpTo(0) { inclusive = true }
@@ -2404,6 +2407,8 @@ fun AppNavigation(
                 },
             )
         }
+        phoneIptvPlayerGraph(navController)
+        phoneIptvGraph(navController) // fork: IPTV screens
         composable(Route.Calendar.route) {
             MainScreen(navController, Tab.Calendar)
         }
@@ -2576,6 +2581,7 @@ fun AppNavigation(
             Route.BookReader.ROUTE,
             Route.SiloCastRemote.route,
         )
+        org.siloserver.silo.android.ui.screens.livetv.IptvPhoneHost(navController) // fork: IPTV reminders
         org.siloserver.silo.android.ui.screens.pairing.CompanionPairingHost(
             enabled = currentRoute != null && currentRoute !in companionHiddenRoutes,
         )

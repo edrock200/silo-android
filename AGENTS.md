@@ -66,7 +66,9 @@ instead of handing them to the YouTube app, whose profile picker dropped the
 video, and adds a Trailer button next to Play on movie and series detail
 pages. By the fork owner's decision it also adds an **admin console** on
 phone and TV (profile menu → Admin, administrator accounts only), which
-overrides the "no admin surfaces" rule above for this fork. Fork builds are versioned
+overrides the "no admin surfaces" rule above for this fork. It also adds **device-side IPTV** (a Live TV tab on
+phone and TV, shown once the profile adds an M3U or Xtream source in Settings → Live TV);
+see the `.claude/skills/iptv` skill and `docs/iptv/`. Fork builds are versioned
 `<upstream public version>-hevc` and listed in `CHANGELOG.md`; optimized
 release APKs are published on the `apk-builds` branch.
 

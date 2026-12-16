@@ -13,6 +13,8 @@ class TvSettingsCategoryTest {
                 TvSettingsCategory.General,
                 TvSettingsCategory.Playback,
                 TvSettingsCategory.Subtitles,
+                // Fork: IPTV.
+                TvSettingsCategory.LiveTv,
                 TvSettingsCategory.Diagnostics,
                 TvSettingsCategory.Server,
             ),
@@ -27,6 +29,7 @@ class TvSettingsCategoryTest {
                 TvSettingsCategory.General,
                 TvSettingsCategory.Playback,
                 TvSettingsCategory.Subtitles,
+                TvSettingsCategory.LiveTv,
                 TvSettingsCategory.Server,
             ),
             tvSettingsVisibleCategories(diagnosticsEligible = false),
