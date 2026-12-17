@@ -171,7 +171,7 @@ fun TvIptvLivePlayerScreen(
             if (taken) consumed += code
             taken
         }
-        TvPlayerRemoteKeyBridge.install(handler)
+        TvPlayerRemoteKeyBridge.install(handler, inWatchParty = false)
         onDispose { TvPlayerRemoteKeyBridge.clear(handler) }
     }
     BackHandler(enabled = overlay != LiveOverlay.NONE) { overlay = LiveOverlay.NONE }

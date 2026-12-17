@@ -155,7 +155,7 @@ fun TvIptvVodPlayerScreen(
             if (taken) consumed += code
             taken
         }
-        TvPlayerRemoteKeyBridge.install(handler)
+        TvPlayerRemoteKeyBridge.install(handler, inWatchParty = false)
         onDispose { TvPlayerRemoteKeyBridge.clear(handler) }
     }
     BackHandler(enabled = controls) { controls = false }
