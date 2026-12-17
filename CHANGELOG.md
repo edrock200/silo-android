@@ -6,6 +6,20 @@ button, live AI subtitles, and an admin console. Fork builds use the upstream pu
 APKs are on the
 [`apk-builds`](https://github.com/edrock200/silo-android/tree/apk-builds) branch.
 
+## 1.2.0-hevc (build 91) — 2026-12-17
+
+Based on upstream `main` at `6e1a13ceb` (public version 1.2.0, tester build
+`v1.2.0-beta.33`). Fork changes (including Live TV) are carried over. Signed
+with the same key as build 46. The admin spec was refreshed from silo-server
+`c7bd80b2` (wording only).
+
+### Upstream changes since the previous build
+
+- feat(tv): put Audio, Subtitles and Playback beside the timeline (#1251)
+
+The TV quick subtitle picker went away upstream; the fork's live AI subtitles
+now hide the player's own subtitles only while their lines show, as before.
+
 ## 1.2.0-hevc (build 90) — 2026-12-17
 
 Based on upstream `main` at `a64cfc5c0` (public version 1.2.0, tester build
