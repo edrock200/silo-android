@@ -6,6 +6,23 @@ button, live AI subtitles, and an admin console. Fork builds use the upstream pu
 APKs are on the
 [`apk-builds`](https://github.com/edrock200/silo-android/tree/apk-builds) branch.
 
+## 1.2.0-hevc (build 90) — 2026-12-17
+
+Based on upstream `main` at `a64cfc5c0` (public version 1.2.0, tester build
+`v1.2.0-beta.33`). Fork changes (including Live TV) are carried over. Signed
+with the same key as build 46. The admin spec was refreshed from silo-server
+`ae2ac8ee` (wording only).
+
+### Upstream changes since the previous build
+
+- fix(detail): show localized season numbers on Android and Android TV (#1242)
+- feat(detail): show missing and upcoming episodes in season rails (#1206)
+- ci: build phone and TV release bundles in parallel (#1244)
+- fix(playback): send a picked quality's own bitrate as its cap (#1208)
+- feat(tv): show audiobook covers full size and framed in the hero (#968)
+- fix(tv): ignore a media pause while HDMI settles after a mode switch (#1182)
+- feat(navigation): move Libraries and For You to toolbar menus and simplify TV dropdowns (#1248)
+
 ## 1.2.0-hevc (build 89) — 2026-12-16
 
 Based on upstream `main` at `52867a7e9` (public version 1.2.0, tester build
