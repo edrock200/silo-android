@@ -115,7 +115,7 @@ class IptvRecordingTest {
         val source = addSource()
         val ch = channelNamed(source.id, "Channel 1 HD")
         val now = server.nowMs / 1000
-        repo.putRecording(row(source, ch.id, now, now + 2, id = "rec1"))
+        repo.putRecording(row(source, ch.id, now, now + 4, id = "rec1"))
         recorder.sync()
         assertTrue(recorder.isRecording("rec1"))
         assertTrue(recorder.state.value.isRecordingChannel(source.id, ch.id))
