@@ -16,6 +16,13 @@ like the rest; when a rebase conflicts in an IPTV hook (TvMainShell, TvTopMenuBa
 MainScreen, AppNavigation, settings, Home/Search screens), keep upstream's change and re-add the one-line
 fork hook. Run the IPTV tests (`--tests 'org.siloserver.silo.common.iptv.*'`) with the usual suite.
 
+**From build 94 on, the fork is one commit** (`feat(fork): …`) on top of upstream, plus the small
+per-build commits after it. Rebase it as usual; a conflict then shows up once, in that commit. Resolve
+it by taking upstream's side and re-adding the fork's lines (find them with
+`git diff <old upstream base> <previous vN> -- <file>`); the per-change history before build 94 is on
+`feat/hevc-level-override-v94` and earlier branches. When a sync would conflict in many files, a
+`git merge --no-commit` of the previous vN into upstream/main resolves everything in one pass.
+
 ## What the fork patch touches
 
 - `shared/.../model/settings/PlaybackSettingsKeys.kt`: `HevcLevelOverride`
