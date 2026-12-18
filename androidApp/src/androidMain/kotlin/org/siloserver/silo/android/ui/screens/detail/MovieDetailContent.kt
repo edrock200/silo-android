@@ -243,6 +243,7 @@ fun MovieDetailContent(
                 HeroActionStack(
                     primaryLabel = playLabel ?: computePlayLabel(resources, detail, resumes = onPlayFromBeginning != null),
                     onPlay = onPlayClick,
+                    onPlayTrailer = rememberHeroTrailerAction(detail, onPlayExtra),
                     onPlayFromBeginning = onPlayFromBeginning,
                     resumeStoppedAtLabel = resumeStoppedAtLabel,
                     primaryProgress = primaryProgress,

@@ -39,6 +39,7 @@ import androidx.compose.material.icons.rounded.DownloadForOffline
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.CalendarMonth
 import androidx.compose.material.icons.rounded.Home
+import androidx.compose.material.icons.rounded.LiveTv
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
@@ -170,6 +171,7 @@ enum class Tab(
     Libraries(Route.Libraries.route, CommonR.string.shell_tab_libraries, LibraryStackIcon, 28.dp),
     ForYou(Route.Recommendations.route, CommonR.string.topBar_forYou, Icons.Rounded.AutoAwesome, 28.dp),
     Calendar(Route.Calendar.route, CommonR.string.topBar_calendar, Icons.Rounded.CalendarMonth, 28.dp),
+    LiveTv(org.siloserver.silo.common.iptv.IptvRoutes.LIVE_TV, CommonR.string.fork_iptv_phone_tabLabel, Icons.Rounded.LiveTv, 28.dp), // fork: IPTV
     Downloads(Route.Downloads.route, CommonR.string.tab_downloads, Icons.Rounded.DownloadForOffline, 28.dp),
 }
 

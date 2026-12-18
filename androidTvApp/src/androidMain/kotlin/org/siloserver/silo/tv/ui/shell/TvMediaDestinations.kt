@@ -15,12 +15,15 @@ fun visibleTvRoots(
     libraries: List<UserLibrary>,
     /** Manifest rev 37: Audiobooks is on by default in General > Features. */
     showAudiobooks: Boolean = true,
+    /** Fork: the Live TV tab, while the profile has an IPTV source. */
+    showLiveTv: Boolean = false,
 ): List<TvRootDestination> = buildList {
     add(TvRootDestination.Home)
     TvLibraryTabType.entries
         .filter { type -> libraries.any { type.matches(it) } }
         .filter { type -> type != TvLibraryTabType.Audiobooks || showAudiobooks }
         .forEach { type -> add(TvRootDestination.LibraryType(type)) }
+    if (showLiveTv) add(TvRootDestination.LiveTv) // Fork: IPTV
     // tvOS root order: libraries, then For You, then Calendar.
     add(TvRootDestination.ForYou)
     add(TvRootDestination.Calendar)

@@ -403,6 +403,7 @@ fun SeriesDetailContent(
                     // and Play must not fall back to the series.
                     onPlay = onPlayClick.takeIf { offersPlay },
                     onPlayFromBeginning = onPlayFromBeginning.takeIf { offersPlay },
+                    onPlayTrailer = rememberHeroTrailerAction(detail, onPlayExtra),
                     resumeStoppedAtLabel = resumeStoppedAtLabel,
                     primaryProgress = primaryProgress,
                     isFavorite = isFavorite,

@@ -49,6 +49,62 @@ Android 7.0 and 7.1 (API 24/25) are supported on both phone and Android TV. Vide
 
 ## Install APKs
 
+### This fork (HEVC Level Override, trailers and admin console)
+
+This fork, [edrock200/silo-android](https://github.com/edrock200/silo-android),
+adds these to upstream Silo:
+
+- **HEVC Level Override:** files tagged above the decoder's advertised HEVC
+  level (for example Main 10 level 6.2 on an NVIDIA Shield) direct play
+  instead of transcoding.
+- **In-app YouTube trailers:** trailers play inside Silo with YouTube's
+  embedded player instead of opening the YouTube app, whose "Who's watching?"
+  profile picker dropped the video.
+- **Trailer button next to Play** on movie and series detail pages.
+- **Live AI subtitles on phone and TV:** lines appear while an AI translation
+  or transcription runs, instead of only after the whole file is done.
+  Transcribing a track with no language tag no longer runs a translation pass.
+- **Admin console on phone and TV:** administrator accounts get the web
+  admin's controls in the app: now playing, requests, tasks, scans, logs,
+  users, invitations, access groups, devices, API keys, libraries,
+  collections, metadata, subtitles, settings, plugins, notifications and
+  maintenance.
+
+Fork builds are named after the upstream public version with a `-hevc`
+suffix, for example `1.0.0-hevc`. See [CHANGELOG.md](CHANGELOG.md).
+
+Optimized release APKs (universal, signed with the Android debug key) are on
+the [`apk-builds`](https://github.com/edrock200/silo-android/tree/apk-builds)
+branch. These links always serve the newest fork build:
+
+| App | Downloader code | Downloader link | Direct APK |
+|---|---:|---|---|
+| Android TV | `4536250` | <http://aftv.news/4536250> | <https://github.com/edrock200/silo-android/raw/apk-builds/silo-tv-hevc-release.apk> |
+| Android | `2364800` | <http://aftv.news/2364800> | <https://github.com/edrock200/silo-android/raw/apk-builds/silo-phone-hevc-release.apk> |
+
+They don't install over the official Play Store or GitHub release
+builds, which use a different signing key, so uninstall those first.
+
+- **HEVC Level Override:** Settings → Playback → Streaming → HEVC Level Override (TV) or
+  Settings → Playback → Decoder (phone). Choose Level 6.2 for files tagged
+  HEVC Main 10 level 6.2.
+- **Trailers:** press **Trailer** next to Play, or pick one from the
+  "Trailers & More" row. It plays a trailer stored on your server first, then
+  the YouTube trailer. The button is hidden when a title has no trailer or
+  teaser. In the YouTube player, OK / Play-Pause pauses and resumes, Left /
+  Right skip 10 seconds, and Back closes. If a trailer's owner blocks playback
+  outside YouTube, Silo opens the YouTube app instead. YouTube may show ads.
+- **Admin console:** profile menu → **Admin** (shown for administrator
+  accounts only). The server accepts admin changes only from the account's
+  main profile, so switch to it first. Hand-built screens cover the daily
+  jobs (dashboard and now playing, requests, tasks and scans, logs); the
+  four groups (Activity, People, Media, Server) reach every admin operation
+  the server documents. Lists open items, items list what you can do to
+  them, edits load the current values first, and deletes, resets and
+  restarts ask before they run.
+
+### Upstream builds
+
 Silo Android has no store release yet, so install the newest tester build. These links always serve it. See [docs/releasing.md](docs/releasing.md).
 
 | App | Downloader code | Downloader link | Direct APK |
@@ -67,6 +123,9 @@ A condensed tour. For the exhaustive, per-feature checklist (with phone/TV cover
 ### 📺 Playback (phone + TV)
 - **Adaptive delivery** — the server picks **Direct Play**, **Remux**, or **Transcode** from the device's real capabilities; the client can also fall back to transcode at runtime if a track turns out to be undecodable (e.g. an AV receiver is unplugged mid-stream).
 - **Deep capability detection** — enumerates hardware decoders (H.264, HEVC, AV1, VP9, **Dolby Vision** profiles 5/7/8), panel HDR (HDR10, HDR10+, HLG, DV), and audio-sink passthrough (**E-AC3 JOC/Atmos, TrueHD, DTS-HD**); an optional bundled **FFmpeg** audio decoder fills gaps for lossless codecs.
+- **HEVC Level Override** (this fork) — reports a user-chosen HEVC level (up to 6.2) to the server so over-tagged files direct play instead of transcoding.
+- **Admin console** (this fork) — every server admin control, on phone and TV, for administrator accounts.
+- **In-app YouTube trailers** (this fork) — trailers play in Silo with YouTube's embedded player, skipping YouTube's profile picker; falls back to the YouTube app when a trailer can't be embedded. A **Trailer** button next to Play starts the main trailer.
 - **Quality-of-life** — staged playback buffering, per-content **refresh-rate matching** (phone), HDR toggle, intro auto-skip, chapters, sleep timer, playback speed, configurable video gravity (fit/fill/stretch).
 - **Tracks & subtitles** — audio-track switching (incl. mid-stream), subtitle selection with **styling, position, and sync offset**, plus a subtitle suite: provider **search & download** and **AI transcription/translation** with quota tracking.
 - **System integration** — single Media3 `MediaSession` powers lock-screen / notification / headset / Assistant controls; TV adds D-pad transport, an info HUD, a chapter scrubber, and HDMI EDID-driven display-mode selection.
