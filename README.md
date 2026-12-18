@@ -10,8 +10,8 @@ See [CHANGELOG.md](CHANGELOG.md).
 
 | File | Device | Version | Version code |
 |---|---|---|---|
-| [`silo-tv-hevc-release.apk`](silo-tv-hevc-release.apk) | Android TV (NVIDIA Shield, etc.) | 1.2.0-hevc (94) | 220400189 |
-| [`silo-phone-hevc-release.apk`](silo-phone-hevc-release.apk) | Phone / tablet | 1.2.0-hevc (94) | 220400188 |
+| [`silo-tv-hevc-release.apk`](silo-tv-hevc-release.apk) | Android TV (NVIDIA Shield, etc.) | 1.2.0-hevc (95) | 220400191 |
+| [`silo-phone-hevc-release.apk`](silo-phone-hevc-release.apk) | Phone / tablet | 1.2.0-hevc (95) | 220400190 |
 
 ## Direct download
 
@@ -40,7 +40,7 @@ hand-built; the four groups below them reach every other admin control.
 
 ## Use the HEVC Level Override
 
-- TV: Settings → Playback → Streaming → **HEVC Level Override**
+- TV: Settings → Playback → Advanced → **HEVC Level Override**
 - Phone: Settings → Playback → Decoder → **HEVC Level Override**
 
 Choose **Level 6.2** to direct play files tagged HEVC Main 10 level 6.2. Auto
