@@ -11,11 +11,13 @@ val Tab.isUtilityTab: Boolean
 fun visibleMobileTabs(
     @Suppress("UNUSED_PARAMETER") capabilities: MediaModeCapabilities,
     @Suppress("UNUSED_PARAMETER") showDownloads: Boolean,
+    showLiveTv: Boolean = false, // fork: IPTV
 ): List<Tab> = buildList {
     add(Tab.Home)
     add(Tab.Libraries)
     add(Tab.ForYou)
     add(Tab.Calendar)
+    if (showLiveTv) add(Tab.LiveTv) // fork: IPTV, only while the profile has channels
     // Keep Downloads present from the first authenticated frame. Capability
     // and local-record hydration may finish later, but navigation must not
     // shift underneath the user while that optional data arrives.

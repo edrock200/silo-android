@@ -3229,7 +3229,7 @@ fun TvPlayerScreen(
                     TvAiTranslateDialog(
                         aiState = aiTranslate,
                         subtitleSources = translatableSubtitleSources,
-                        audioSources = state.audioTracks,
+                        audioSources = viewModel.aiAudioSources(), // Fork: server audio ordinals
                         preferredLanguage = state.preferredTextLanguage,
                         onSubmit = viewModel::submitAiTranslate,
                         onCancelJob = viewModel::cancelAiTranslateJob,
