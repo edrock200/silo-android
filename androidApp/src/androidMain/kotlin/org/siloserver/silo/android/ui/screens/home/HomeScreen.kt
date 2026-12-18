@@ -103,6 +103,7 @@ import org.koin.compose.koinInject
 import org.siloserver.silo.android.ui.screens.profiles.LocalProfileOpeningCover
 import org.koin.compose.viewmodel.koinViewModel
 import org.siloserver.silo.common.i18n.text
+import org.siloserver.silo.android.ui.screens.livetv.iptvFavouritesItem // fork: IPTV
 
 internal data class SeriesWarmTarget(
     val seriesId: String,
@@ -277,6 +278,7 @@ fun HomeScreen(
     }
 
     val listState = rememberLazyListState()
+    val iptvFavourites by org.siloserver.silo.android.ui.screens.livetv.rememberIptvHomeFavourites(state.isLoading) // fork: IPTV
     ReportBottomNavPageTop(listState)
     OnTabReselected { listState.animateScrollToItem(0) }
     val currentDiagnosticsSections by rememberUpdatedState(regularSections)
@@ -365,6 +367,8 @@ fun HomeScreen(
                             item(key = "headerSpace") {
                                 Spacer(Modifier.windowInsetsPadding(WindowInsets.statusBars).height(TabContentTop))
                             }
+
+                            iptvFavouritesItem(iptvFavourites) // fork: IPTV
 
                             items(
                                 items = regularSections,

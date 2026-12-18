@@ -79,6 +79,7 @@ val networkModule = module {
             ),
         )
     }
+    single { AdminV2Api(get(), get(), get()) }
     single { org.siloserver.silo.network.apiv2.ThemeMusicV2Api(get(), get(), get()) }
     single { PersonRefreshV2Api(get(), get(), get()) }
     single { WatchDetailV2Api(get(), get(), get()) }
@@ -148,7 +149,7 @@ val networkModule = module {
     single { SubtitleAiReadsV2Api(get(), get(), get()) }
     single { SubtitleDownloadV2Api(get(), get(), get()) }
     single { SubtitleReadsV2Api(get(), get(), get()) }
-    single { SubtitleAiCreateV2Api(get(), get(), get()) }
+    single { SubtitleAiCreateV2Api(get(), get(), get(), get()) }
     single { SubtitleSyncV2Api(get(), get(), get()) }
     single<SubtitlesApi> { DefaultSubtitlesApi(get(), get(), get(), get()) }
     single<NotificationsApi> { NotificationsV2Api(get(), get(), get()) }

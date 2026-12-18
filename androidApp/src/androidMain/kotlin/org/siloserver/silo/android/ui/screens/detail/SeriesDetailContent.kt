@@ -478,6 +478,7 @@ fun SeriesDetailContent(
                     isPlayLoading = awaitsEpisode,
                     keptPlayKey = keptPlayKey,
                     onPlayFromBeginning = onPlayFromBeginning.takeIf { offersPlay },
+                    onPlayTrailer = rememberHeroTrailerAction(detail, onPlayExtra),
                     resumeStoppedAtLabel = resumeStoppedAtLabel,
                     primaryProgress = primaryProgress,
                     isFavorite = isFavorite,

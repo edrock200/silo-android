@@ -136,6 +136,7 @@ fun TvSearchScreen(
     viewModel: TvSearchViewModel = koinViewModel(),
     requestSearchViewModel: RequestSearchViewModel = koinViewModel(),
 ) {
+    RequestMicrophonePermissionOnce()
     val state by viewModel.uiState.collectAsState()
     OnViewerAccessChanged(koinInject<AccessChangeSignals>(), viewModel.accessChanges) { viewModel.refreshForAccessChange() }
     val requestState by requestSearchViewModel.uiState.collectAsState()
@@ -144,6 +145,7 @@ fun TvSearchScreen(
     val firstResultFocusRequester = remember { FocusRequester() }
     val firstRequestResultFocusRequester = remember { FocusRequester() }
     val firstPersonFocusRequester = remember { FocusRequester() }
+    val iptvSearch = org.siloserver.silo.tv.ui.screens.livetv.rememberTvIptvSearch(state.query) // Fork: IPTV
     // One requester per section, addressed by index rather than pinned to the
     // first card. The two sections are separate focus containers, so a single
     // shared requester could not name a position in both.
@@ -263,12 +265,13 @@ fun TvSearchScreen(
     // request row.
     val firstContentFocusRequester = when {
         state.people.isNotEmpty() -> firstPersonFocusRequester
+        iptvSearch.hasResults -> iptvSearch.firstFocusRequester
         state.items.isNotEmpty() -> firstResultFocusRequester
         state.error != null -> feedbackActionFocusRequester
         visibleRequestResults.isNotEmpty() -> firstRequestResultFocusRequester
         else -> firstFilterChipFocusRequester
     }
-    val hasContentFocusTarget = state.items.isNotEmpty() ||
+    val hasContentFocusTarget = state.items.isNotEmpty() || iptvSearch.hasResults ||
         state.people.isNotEmpty() ||
         visibleRequestResults.isNotEmpty() ||
         state.error != null
@@ -692,7 +695,7 @@ fun TvSearchScreen(
             // spatial focus search can prefer the wider search field above and
             // skip over the smaller chip row.
             firstItemCardModifier = Modifier.focusProperties {
-                up = if (state.people.isNotEmpty()) firstPersonFocusRequester else firstFilterChipFocusRequester
+                up = if (iptvSearch.hasResults) iptvSearch.firstFocusRequester else if (state.people.isNotEmpty()) firstPersonFocusRequester else firstFilterChipFocusRequester
             },
             header = {
                 SearchStage(
@@ -789,6 +792,11 @@ fun TvSearchScreen(
                                 )
                                 onOpenPersonDetail(person.id)
                             },
+                        )
+                        // Fork: IPTV channels and programmes under people.
+                        org.siloserver.silo.tv.ui.screens.livetv.TvIptvSearchRows(
+                            iptvSearch,
+                            if (state.people.isNotEmpty()) firstPersonFocusRequester else firstFilterChipFocusRequester,
                         )
                     },
                 )

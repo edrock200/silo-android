@@ -159,6 +159,8 @@ fun SearchScreen(
                 }
             }
 
+            org.siloserver.silo.android.ui.screens.livetv.IptvSearchSection(state.query) // fork: IPTV
+
             @Composable
             fun SearchEmptyState(text: String, subtitle: String) {
                 // Mirrors iOS EmptyStateView preceded by Spacer(minLength: 80).
