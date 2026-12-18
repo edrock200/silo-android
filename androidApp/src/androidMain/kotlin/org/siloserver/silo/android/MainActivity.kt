@@ -172,6 +172,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         consumedExternalRoute = savedInstanceState?.getString(STATE_CONSUMED_EXTERNAL_ROUTE)
+        if (savedInstanceState == null) org.siloserver.silo.common.iptv.remind.IptvReminderIntents.handle(intent)
         enableEdgeToEdge()
         maybeRequestNotificationPermission()
         maybeRequestLegacyPublicDownloadPermission()
@@ -340,6 +341,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
+        org.siloserver.silo.common.iptv.remind.IptvReminderIntents.handle(intent)
         // A genuinely new Intent has not been consumed, whatever the old one
         // carried.
         intent.removeExtra(EXTRA_EXTERNAL_ROUTE_CONSUMED)
