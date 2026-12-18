@@ -162,6 +162,7 @@ fun SettingsScreen(
     onPairDevice: () -> Unit = {},
     onSwitchProfile: () -> Unit = {},
     onReportSelected: (String) -> Unit = {},
+    onOpenLiveTv: () -> Unit = {}, // fork: IPTV
     viewModel: SettingsViewModel = koinViewModel(),
     diagnosticsViewModel: DiagnosticsViewModel = koinViewModel(),
     signInViewModel: SignInSettingsViewModel = koinViewModel(),
@@ -202,6 +203,7 @@ fun SettingsScreen(
                 onNavigateToServers = onNavigateToServers,
                 onPairDevice = onPairDevice,
                 onReportSelected = onReportSelected,
+                onOpenLiveTv = onOpenLiveTv, // fork: IPTV
                 onSignOutClick = { confirmSignOut = true },
                 viewModel = viewModel,
                 diagnosticsViewModel = diagnosticsViewModel,
@@ -226,6 +228,7 @@ fun SettingsScreen(
                         MobileSettingsCategory.SupportAbout -> onOpenSupportAbout()
                     }
                 },
+                onOpenLiveTv = onOpenLiveTv, // fork: IPTV
                 onSignOutClick = { confirmSignOut = true },
             )
         }
@@ -249,6 +252,7 @@ private fun PhoneSettingsOverview(
     onBackClick: (() -> Unit)?,
     onSwitchProfile: () -> Unit,
     onCategorySelected: (MobileSettingsCategory) -> Unit,
+    onOpenLiveTv: () -> Unit, // fork: IPTV
     onSignOutClick: () -> Unit,
 ) {
     var query by rememberSaveable { mutableStateOf("") }
@@ -262,6 +266,7 @@ private fun PhoneSettingsOverview(
     val matchesSignOut = search.matches(
         *searchTerms(CommonR.string.settings_search_terms_signOut, "sign out", "account"),
     )
+    val matchesLiveTv = search.matches(*org.siloserver.silo.android.ui.screens.livetv.liveTvSettingsSearchTerms()) // fork: IPTV
 
     Scaffold(
         topBar = {
@@ -309,7 +314,7 @@ private fun PhoneSettingsOverview(
                 SettingsSearchField(query = query, onQueryChange = { query = it })
             }
 
-            if (filteredCategories.isEmpty() && !matchesSignOut) {
+            if (filteredCategories.isEmpty() && !matchesSignOut && !matchesLiveTv) {
                 item(key = "no-results") {
                     Text(
                         text = stringResourceWithNames(CommonR.string.settings_search_noResults, query.trim()),
@@ -340,6 +345,8 @@ private fun PhoneSettingsOverview(
                 }
             }
 
+            if (matchesLiveTv) item(key = "liveTv") { org.siloserver.silo.android.ui.screens.livetv.LiveTvSettingsOverviewSection(onOpenLiveTv) } // fork: IPTV
+
             if (matchesSignOut) {
                 item(key = "sign-out") {
                     SettingsSectionCard {
@@ -363,6 +370,7 @@ private fun TabletTwoPaneSettings(
     onNavigateToServers: () -> Unit,
     onPairDevice: () -> Unit,
     onReportSelected: (String) -> Unit,
+    onOpenLiveTv: () -> Unit, // fork: IPTV
     onSignOutClick: () -> Unit,
     viewModel: SettingsViewModel,
     diagnosticsViewModel: DiagnosticsViewModel,
@@ -431,6 +439,10 @@ private fun TabletTwoPaneSettings(
                 modifier = Modifier.weight(1f),
                 verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
+                // fork: IPTV — Live TV opens its own page.
+                if (search.matches(*org.siloserver.silo.android.ui.screens.livetv.liveTvSettingsSearchTerms())) {
+                    item(key = "liveTv") { org.siloserver.silo.android.ui.screens.livetv.LiveTvSettingsOverviewSection(onOpenLiveTv) }
+                }
                 items(filteredCategories.size, key = { filteredCategories[it].name }) { idx ->
                     val category = filteredCategories[idx]
                     val selected = category == activeCategory

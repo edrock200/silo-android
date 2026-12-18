@@ -513,7 +513,13 @@ private fun SettingsPlaybackHost(
                 onPictureInPictureEnabledChanged = viewModel::setPictureInPictureEnabled,
             )
         }
-
+        item(key = "decoder") {
+            PlaybackDecoderSection(
+                hevcLevelOverride = state.hevcLevelOverride,
+                hevcDecoderMaxLevel = state.hevcDecoderMaxLevel,
+                onHevcLevelOverrideChanged = viewModel::setHevcLevelOverride,
+            )
+        }
         item(key = "seek-video") {
             SeekIntervalSettings(
                 media = SeekMedia.Video,
