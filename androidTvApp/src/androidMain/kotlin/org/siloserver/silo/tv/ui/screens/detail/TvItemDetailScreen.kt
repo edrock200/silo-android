@@ -46,6 +46,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material.icons.filled.BookmarkBorder
 import androidx.compose.material.icons.filled.MoreHoriz
+import androidx.compose.material.icons.filled.OndemandVideo
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.SkipPrevious
 import androidx.compose.material.icons.rounded.CheckCircleOutline
@@ -141,6 +142,8 @@ import org.siloserver.silo.common.ui.seasonLabel
 import org.siloserver.silo.model.catalog.selectedMediaRuntimeMinutes
 import org.siloserver.silo.model.catalog.titleRatings
 import org.siloserver.silo.model.catalog.trailerRailEntries
+import org.siloserver.silo.model.catalog.primaryTrailer
+import org.siloserver.silo.model.catalog.TrailerRailEntry
 import org.siloserver.silo.model.ebook.MediaRelatedItem
 import org.siloserver.silo.model.feature.MetadataAiFeatureStore
 import org.siloserver.silo.model.metadata.MetadataAiOnView
@@ -604,6 +607,8 @@ private fun TvDetailContent(
     val trailerEntries = remember(detail.videos, detail.extras) {
         trailerRailEntries(detail)
     }
+    // Fork: the hero Trailer button plays the item's main trailer.
+    val heroTrailer = remember(trailerEntries) { primaryTrailer(trailerEntries) }
     val detailContext = LocalContext.current
 
     // Default focus → Play (user-initiated), mirroring Apple's
@@ -1259,6 +1264,26 @@ private fun TvDetailContent(
                                     } else {
                                         null
                                     },
+                                    onPlayTrailer = heroTrailer
+                                        ?.takeIf { !isAudiobook }
+                                        ?.let { trailer ->
+                                            {
+                                                when (trailer) {
+                                                    is TrailerRailEntry.Remote ->
+                                                        openYoutubeTrailer(detailContext, trailer.video)
+                                                    is TrailerRailEntry.Local -> onPlay(
+                                                        trailer.extra.contentId,
+                                                        trailer.extra.fileId,
+                                                        false,
+                                                        null,
+                                                        false,
+                                                        null,
+                                                        "extra",
+                                                        0.0,
+                                                    )
+                                                }
+                                            }
+                                        },
                                 )
                                 }
                             },
@@ -1990,9 +2015,12 @@ private class TvHeroActionFocus(val play: FocusRequester) {
     val subtitles = FocusRequester()
     val watchlist = FocusRequester()
     val more = FocusRequester()
+    // Fork: the hero Trailer button.
+    val trailer = FocusRequester()
     var last by mutableStateOf(play)
     var startOverShown by mutableStateOf(false)
     var editionShown by mutableStateOf(false)
+    var trailerShown by mutableStateOf(false)
 
     /**
      * Where focus returns: [last], unless that control is hidden right now.
@@ -2005,6 +2033,7 @@ private class TvHeroActionFocus(val play: FocusRequester) {
         get() = when {
             last === startOver && !startOverShown -> play
             last === edition && !editionShown -> version
+            last === trailer && !trailerShown -> play
             else -> last
         }
 
@@ -2037,6 +2066,8 @@ private fun HeroActionRow(
     onShuffleSeason: (org.siloserver.silo.model.catalog.Season) -> Unit = {},
     /** Series page only, while the hero shows an episode: returns it to the series. */
     onShowSeriesInfo: (() -> Unit)? = null,
+    /** Fork: plays the item's main trailer. Null hides the Trailer button. */
+    onPlayTrailer: (() -> Unit)? = null,
 ) {
     val resources = localizedResources()
     val watchPartyEntry = rememberTvWatchPartyDetailEntry()
@@ -2202,7 +2233,10 @@ private fun HeroActionRow(
     // already moved into the seasons/episodes rails.
 
     // Start Over shows only while the item is in progress.
-    SideEffect { focus.startOverShown = hasResume }
+    SideEffect {
+        focus.startOverShown = hasResume
+        focus.trailerShown = onPlayTrailer != null
+    }
 
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         // Action row — approved tvOS `HStack(spacing: 18)` mapped through the
@@ -2304,6 +2338,19 @@ private fun HeroActionRow(
                                 )
                             }
                         },
+                    )
+                }
+
+                if (onPlayTrailer != null) {
+                    TvSquareToggleButton(
+                        icon = Icons.Filled.OndemandVideo,
+                        iconActive = Icons.Filled.OndemandVideo,
+                        contentDescription = stringResource(CommonR.string.catalog_extra_trailer),
+                        titleOnFocus = stringResource(CommonR.string.catalog_extra_trailer),
+                        isActive = false,
+                        onClick = onPlayTrailer,
+                        modifier = Modifier.rememberHeroAction(focus, focus.trailer),
+                        focusRequester = focus.trailer,
                     )
                 }
 
