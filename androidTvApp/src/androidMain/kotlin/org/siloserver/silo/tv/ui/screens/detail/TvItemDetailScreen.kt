@@ -51,6 +51,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material.icons.filled.BookmarkBorder
 import androidx.compose.material.icons.filled.MoreHoriz
+import androidx.compose.material.icons.filled.OndemandVideo
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.SkipPrevious
 import androidx.compose.material.icons.rounded.CheckCircleOutline
@@ -154,6 +155,8 @@ import org.siloserver.silo.common.ui.seasonLabel
 import org.siloserver.silo.model.catalog.selectedMediaRuntimeMinutes
 import org.siloserver.silo.model.catalog.titleRatings
 import org.siloserver.silo.model.catalog.trailerRailEntries
+import org.siloserver.silo.model.catalog.primaryTrailer
+import org.siloserver.silo.model.catalog.TrailerRailEntry
 import org.siloserver.silo.model.ebook.MediaRelatedItem
 import org.siloserver.silo.model.feature.MetadataAiFeatureStore
 import org.siloserver.silo.model.metadata.MetadataAiOnView
@@ -640,6 +643,8 @@ private fun TvDetailContent(
     val seriesPrimaryViewportActive = remember(detail.contentId) { mutableStateOf(false) }
     var seriesPrimaryFocusGeneration by remember(detail.contentId) { mutableStateOf(0) }
     var seriesHeroHeightPx by remember(detail.contentId) { mutableStateOf(0) }
+    // Fork: the hero Trailer button plays the item's main trailer.
+    val heroTrailer = remember(trailerEntries) { primaryTrailer(trailerEntries) }
     val detailContext = LocalContext.current
 
     val episodeRailFocus = remember { FocusRequester() }
@@ -1393,6 +1398,26 @@ private fun TvDetailContent(
                                     } else {
                                         null
                                     },
+                                    onPlayTrailer = heroTrailer
+                                        ?.takeIf { !isAudiobook }
+                                        ?.let { trailer ->
+                                            {
+                                                when (trailer) {
+                                                    is TrailerRailEntry.Remote ->
+                                                        openYoutubeTrailer(detailContext, trailer.video)
+                                                    is TrailerRailEntry.Local -> onPlay(
+                                                        trailer.extra.contentId,
+                                                        trailer.extra.fileId,
+                                                        false,
+                                                        null,
+                                                        false,
+                                                        null,
+                                                        "extra",
+                                                        0.0,
+                                                    )
+                                                }
+                                            }
+                                        },
                                 )
                                 }
                             },
@@ -2139,11 +2164,14 @@ private class TvHeroActionFocus(val play: FocusRequester) {
     val watchlist = FocusRequester()
     val rating = FocusRequester()
     val more = FocusRequester()
+    // Fork: the hero Trailer button.
+    val trailer = FocusRequester()
     var last by mutableStateOf(play)
     var startOverShown by mutableStateOf(false)
     var editionShown by mutableStateOf(false)
     /** Play and the selectors are shown; a season the library has none of hides them. */
     var playbackShown by mutableStateOf(true)
+    var trailerShown by mutableStateOf(false)
 
     /**
      * Where focus returns: [last], unless that control is hidden right now.
@@ -2157,6 +2185,7 @@ private class TvHeroActionFocus(val play: FocusRequester) {
             !playbackShown && last !== watchlist && last !== rating && last !== more -> watchlist
             last === startOver && !startOverShown -> play
             last === edition && !editionShown -> version
+            last === trailer && !trailerShown -> play
             else -> last
         }
 
@@ -2208,6 +2237,8 @@ private fun HeroActionRow(
     seriesActionsOnly: Boolean = false,
     /** Series page only: what the More menu offers for missing descriptions. */
     translationOffer: DescriptionTranslationPhase? = null,
+    /** Fork: plays the item's main trailer. Null hides the Trailer button. */
+    onPlayTrailer: (() -> Unit)? = null,
 ) {
     val resources = localizedResources()
     val watchPartyEntry = rememberTvWatchPartyDetailEntry()
@@ -2387,6 +2418,7 @@ private fun HeroActionRow(
     SideEffect {
         focus.startOverShown = hasResume && !seriesActionsOnly
         focus.playbackShown = !seriesActionsOnly
+        focus.trailerShown = onPlayTrailer != null
     }
 
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -2538,6 +2570,19 @@ private fun HeroActionRow(
                         subtitleFocusRequester = focus.subtitles,
                         onTriggerFocused = { focus.last = it },
                         onEditionsShown = { focus.editionShown = it },
+                    )
+                }
+
+                if (onPlayTrailer != null) {
+                    TvSquareToggleButton(
+                        icon = Icons.Filled.OndemandVideo,
+                        iconActive = Icons.Filled.OndemandVideo,
+                        contentDescription = stringResource(CommonR.string.catalog_extra_trailer),
+                        titleOnFocus = stringResource(CommonR.string.catalog_extra_trailer),
+                        isActive = false,
+                        onClick = onPlayTrailer,
+                        modifier = Modifier.rememberHeroAction(focus, focus.trailer),
+                        focusRequester = focus.trailer,
                     )
                 }
 
