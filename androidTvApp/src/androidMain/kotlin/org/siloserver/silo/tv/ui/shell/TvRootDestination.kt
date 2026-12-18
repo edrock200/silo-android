@@ -18,4 +18,7 @@ sealed class TvRootDestination {
 
     /** Upcoming releases by week. */
     data object Calendar : TvRootDestination()
+
+    /** Fork: device-side IPTV (shown while the profile has an IPTV source). */
+    data object LiveTv : TvRootDestination()
 }

@@ -113,6 +113,11 @@ fun SectionBrowseScreen(
                     }
                     onDispose {}
                 }
+                androidx.compose.runtime.CompositionLocalProvider(
+                    LocalBrowseCardHomeRemoval provides { item ->
+                        viewModel.homeRemoval(item)?.let { it.menuLabel to { viewModel.removeFromHome(item) } }
+                    },
+                ) {
                 CatalogGrid(
                     items = state.items,
                     isLoadingMore = state.isLoadingMore,
@@ -127,6 +132,7 @@ fun SectionBrowseScreen(
                     gridState = gridState,
                     modifier = Modifier.fillMaxSize(),
                 )
+                }
                 if (state.loadMoreError != null) {
                     LoadMoreRetryBar(
                         onRetry = viewModel::loadMore,
