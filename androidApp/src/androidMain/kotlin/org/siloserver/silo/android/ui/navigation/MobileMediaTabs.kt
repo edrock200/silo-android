@@ -16,12 +16,14 @@ fun visibleMobileTabs(
     /** A tablet or an open foldable. A phone's bar holds five tabs, so there Live takes Calendar's place
      *  and Calendar moves to the profile menu, as on iPhone. */
     hasRoomForSixTabs: Boolean,
+    showIptv: Boolean = false, // fork: IPTV
 ): List<Tab> = buildList {
     add(Tab.Home)
     add(Tab.Libraries)
     add(Tab.ForYou)
     if (!showLiveTv || hasRoomForSixTabs) add(Tab.Calendar)
     if (showLiveTv) add(Tab.LiveTv)
+    if (showIptv) add(Tab.Iptv) // fork: IPTV, only while the profile has channels
     // Keep Downloads present from the first authenticated frame. Capability
     // and local-record hydration may finish later, but navigation must not
     // shift underneath the user while that optional data arrives.

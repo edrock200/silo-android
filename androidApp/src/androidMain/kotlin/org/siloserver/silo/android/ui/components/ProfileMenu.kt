@@ -11,6 +11,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.Logout
+import androidx.compose.material.icons.outlined.AdminPanelSettings
 import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.Groups
 import androidx.compose.material.icons.outlined.Inbox
@@ -19,6 +20,7 @@ import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.runtime.collectAsState
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import org.siloserver.silo.android.ui.navigation.LocalAdminConsole
 import org.koin.compose.koinInject
 import org.siloserver.silo.android.ui.navigation.LocalProfileSwitcher
 import org.siloserver.silo.android.ui.screens.profiles.ProfileAvatar
@@ -66,7 +68,8 @@ fun ProfileMenu(
 
     val switchLabel = stringResource(CommonR.string.menu_profileMenu_switchProfileOrAccount)
     val openCalendar = LocalOpenCalendar.current
-    val hasFeatureGroup = openCalendar != null || onRequestsClick != null || onWatchPartyClick != null
+    val onAdminClick = LocalAdminConsole.current // Fork: admin console
+    val hasFeatureGroup = openCalendar != null || onRequestsClick != null || onWatchPartyClick != null || onAdminClick != null
 
     SiloDropdownMenu(
         expanded = expanded,
@@ -126,6 +129,16 @@ fun ProfileMenu(
                 onClick = {
                     onDismissRequest()
                     onWatchPartyClick()
+                },
+            )
+        }
+        if (onAdminClick != null) {
+            SiloMenuItem(
+                label = "Admin",
+                icon = Icons.Outlined.AdminPanelSettings,
+                onClick = {
+                    onDismissRequest()
+                    onAdminClick()
                 },
             )
         }

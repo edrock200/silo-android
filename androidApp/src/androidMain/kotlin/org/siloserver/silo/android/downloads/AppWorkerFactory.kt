@@ -127,6 +127,8 @@ class AppWorkerFactory : WorkerFactory() {
                     deleter = koin.get<HostedDiagnosticsReportDeleter>(),
                 )
             }
+            org.siloserver.silo.common.iptv.sync.IptvRefreshWorker::class.java.name ->
+                org.siloserver.silo.common.iptv.sync.IptvRefreshWorker(appContext, workerParameters, koin.get(), koin.get())
             else -> {
                 Log.w(TAG, "No factory match for $workerClassName — returning null")
                 null

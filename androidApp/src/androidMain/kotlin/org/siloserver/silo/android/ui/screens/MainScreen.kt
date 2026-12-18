@@ -386,8 +386,9 @@ fun MainScreen(
         )
     }
     val monitoredSeries by koinInject<org.siloserver.silo.common.downloads.SeriesMonitors>().monitors.collectAsState(initial = emptyList())
+    val showIptv = org.siloserver.silo.android.ui.screens.livetv.rememberShowLiveTvTab(currentTab == Tab.Iptv) // fork: IPTV
     val visibleTabs = remember(
-        mediaCapabilities, downloadRecords, activeScopeLocalBytes, monitoredSeries.size, showLiveTv, bottomNavCanMinimize,
+        mediaCapabilities, downloadRecords, activeScopeLocalBytes, monitoredSeries.size, showLiveTv, showIptv, bottomNavCanMinimize,
     ) {
         val hasAnyDownload = shouldShowDownloadsTab(
             serverRecordCount = downloadRecords.size,
@@ -400,6 +401,7 @@ fun MainScreen(
             showDownloads = hasAnyDownload,
             showLiveTv = showLiveTv,
             hasRoomForSixTabs = !bottomNavCanMinimize,
+            showIptv = showIptv,
         )
     }
 
@@ -682,6 +684,7 @@ fun MainScreen(
                                         section.id,
                                         context.sectionTitle(section),
                                         isCollection = section.listsCollection,
+                                        sectionType = section.sectionType,
                                     ).route,
                                 )
                             },
@@ -786,6 +789,23 @@ fun MainScreen(
                                 onRequestsClick = requestsMenuAction,
                                 onWatchPartyClick = watchPartyMenuAction,
                                 onSettingsClick = { navController.navigate(Route.Settings.route) },
+                                onSignOutClick = ::signOutFromProfileMenu,
+                            )
+                        },
+                    )
+                    // fork: IPTV. Paints its own header, like Calendar.
+                    Tab.Iptv -> org.siloserver.silo.android.ui.screens.livetv.LiveTvTabScreen(
+                        navController = navController,
+                        headerActions = {
+                            TabTopBarActions(
+                                activeProfile = headerState.activeProfile,
+                                remoteControl = remoteControl,
+                                onSearchClick = { navController.navigate(Route.Search().route) },
+                                onRequestsClick = requestsMenuAction,
+                                onWatchPartyClick = watchPartyMenuAction,
+                                onSettingsClick = { navController.navigate(Route.Settings.route) },
+                                onSwitchProfileClick = ::switchProfileFromMenu,
+                                onChangeAccountClick = ::changeAccountFromMenu,
                                 onSignOutClick = ::signOutFromProfileMenu,
                             )
                         },

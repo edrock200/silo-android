@@ -190,6 +190,7 @@ enum class Tab(
     ForYou(Route.Recommendations.route, CommonR.string.topBar_forYou, Icons.Rounded.AutoAwesome, 28.dp),
     Calendar(Route.Calendar.route, CommonR.string.topBar_calendar, Icons.Rounded.CalendarMonth, 28.dp),
     LiveTv(Route.LiveTv.route, CommonR.string.tv_title, Icons.Rounded.LiveTv, 28.dp),
+    Iptv(org.siloserver.silo.common.iptv.IptvRoutes.LIVE_TV, CommonR.string.fork_iptv_phone_tabLabel, Icons.Rounded.LiveTv, 28.dp), // fork: IPTV
     Downloads(Route.Downloads.route, CommonR.string.tab_downloads, Icons.Rounded.DownloadForOffline, 28.dp),
 }
 
