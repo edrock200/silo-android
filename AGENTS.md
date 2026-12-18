@@ -56,3 +56,27 @@ so you can capture the original behavior.
 For an authorized PR, follow [submission](CONTRIBUTING.md#open-the-pull-request)
 and the [template](.github/PULL_REQUEST_TEMPLATE.md), including AI disclosure.
 Keep private data and PR media out of git.
+
+## Fork: edrock200/silo-android
+
+This checkout is a fork of Silo-Server/silo-android that adds an **HEVC Level
+Override** setting (TV: Settings → Playback → Streaming; phone: Settings → Playback →
+Decoder). It reports a user-chosen HEVC level to the server so files tagged
+above the decoder's advertised level direct play. It also plays YouTube
+trailers inside Silo (`YoutubeTrailerActivity`, YouTube's embedded player)
+instead of handing them to the YouTube app, whose profile picker dropped the
+video, and adds a Trailer button next to Play on movie and series detail
+pages. By the fork owner's decision it also adds an **admin console** on
+phone and TV (profile menu → Admin, administrator accounts only), which
+overrides the "no admin surfaces" rule above for this fork. It also adds **device-side IPTV** (a Live TV tab on
+phone and TV, shown once the profile adds an M3U or Xtream source in Settings → Live TV);
+see the `.claude/skills/iptv` skill and `docs/iptv/`. Fork builds are versioned
+`<upstream public version>-hevc` and listed in `CHANGELOG.md`; optimized
+release APKs are published on the `apk-builds` branch.
+
+To sync with upstream, rebuild, or publish fork APKs, use the
+`.claude/skills/fork-release` skill. Ship optimized release builds, never
+debug builds. The rules above describe upstream's process; for this fork,
+upstream accepts pull requests only from prior contributors or on a
+maintainer's request, so open an issue there before proposing the feature
+upstream.
