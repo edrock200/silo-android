@@ -2493,7 +2493,15 @@ fun TvPlayerScreen(
     val controlsCoverCues = state.showControls && !state.hudOpen && !state.showNextUp
     val cueReachPx = if (controlsCoverCues) with(subtitleDensity) { 216.dp.roundToPx() } else 0
     val latestCueReachPx by rememberUpdatedState(cueReachPx)
-    val hideCues = state.hudOpen
+    // Fork: a running AI translation's streamed lines, for this session only.
+    val liveSubtitleTrack = viewModel.liveSubtitle.collectAsState().value
+        ?.takeIf { it.sessionId == state.sessionId }
+    // Set by the overlay while its lines own the subtitle slot; false before
+    // the first line, where the job has not reached, and in PiP.
+    var liveSubtitleCovering by remember { mutableStateOf(false) }
+    // While live AI lines are drawn, hide Media3's own cues too so only one
+    // set shows; the finished track takes over once it is selected.
+    val hideCues = state.hudOpen || liveSubtitleCovering
     LaunchedEffect(playerViewRef, cueReachPx, hideCues) {
         val subtitleView = playerViewRef?.subtitleView ?: return@LaunchedEffect
         subtitleView.visibility = if (hideCues) android.view.View.INVISIBLE else android.view.View.VISIBLE
@@ -2710,6 +2718,21 @@ fun TvPlayerScreen(
                             },
                         )
                     }
+                }
+
+                if (!isInPictureInPictureMode && liveSubtitleTrack != null) {
+                    org.siloserver.silo.common.player.LiveSubtitleOverlay(
+                        track = liveSubtitleTrack,
+                        positionSourceSeconds = {
+                            viewModel.liveSubtitleSourceSeconds(mediaController?.currentPosition ?: 0L)
+                        },
+                        bottomLiftPx = cueReachPx,
+                        hidden = state.hudOpen,
+                        style = org.siloserver.silo.common.player.LiveSubtitleOverlayStyle.Tv,
+                        appearance = subtitleAppearance,
+                        onCoveringChanged = { liveSubtitleCovering = it },
+                        brightnessPercent = subtitleBrightness,
+                    )
                 }
 
                 // The first load shows only the spinner; the controls arrive
@@ -3011,7 +3034,7 @@ fun TvPlayerScreen(
                     TvAiTranslateDialog(
                         aiState = aiTranslate,
                         subtitleSources = translatableSubtitleSources,
-                        audioSources = state.audioTracks,
+                        audioSources = viewModel.aiAudioSources(),
                         defaultTargetLanguage = state.preferredTextLanguage
                             ?.takeIf { it.isNotBlank() } ?: "en",
                         onSubmit = viewModel::submitAiTranslate,

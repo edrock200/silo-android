@@ -24,6 +24,8 @@ import org.siloserver.silo.common.settings.connectionSpeedLabel
 import org.siloserver.silo.common.settings.connectionSpeedMessageLabel
 import org.siloserver.silo.common.settings.connectionSpeedSkipLabel
 import org.siloserver.silo.common.settings.directSpeedLabel
+import org.siloserver.silo.common.settings.HevcLevelOverrideOptions
+import org.siloserver.silo.common.settings.hevcLevelOverrideLabel
 import org.siloserver.silo.common.settings.learnedLimitLabel
 import org.siloserver.silo.common.settings.rememberMinuteClock
 import org.siloserver.silo.domain.player.BufferingQualityMode
@@ -397,4 +399,31 @@ private fun introSkipModeLabel(mode: IntroSkipMode): Int = when (mode) {
     IntroSkipMode.NEVER -> CommonR.string.settings_introSkip_never
     IntroSkipMode.ASK -> CommonR.string.settings_introSkip_ask
     IntroSkipMode.ALWAYS -> CommonR.string.settings_introSkip_always
+}
+
+/**
+ * Playback → Decoder: the HEVC level this device reports to the server. See
+ * [PlaybackSettingsKeys.HevcLevelOverride].
+ */
+@Composable
+fun PlaybackDecoderSection(
+    hevcLevelOverride: Int,
+    hevcDecoderMaxLevel: Int?,
+    onHevcLevelOverrideChanged: (Int) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val options = HevcLevelOverrideOptions.options(hevcDecoderMaxLevel, hevcLevelOverride)
+    SettingsSection(
+        title = stringResource(CommonR.string.fork_settings_decoder_title),
+        footer = stringResource(CommonR.string.fork_hevcLevelOverride_footer),
+        modifier = modifier,
+    ) {
+        SettingsIndexedDropdownRow(
+            label = stringResource(CommonR.string.fork_hevcLevelOverride_title),
+            value = hevcLevelOverrideLabel(hevcLevelOverride, hevcDecoderMaxLevel),
+            options = options.map { hevcLevelOverrideLabel(it, hevcDecoderMaxLevel) },
+            selectedIndex = options.indexOf(hevcLevelOverride.coerceAtLeast(0)),
+            onIndexSelected = { onHevcLevelOverrideChanged(options[it]) },
+        )
+    }
 }
