@@ -30,12 +30,25 @@
     </queries>
 
     <uses-permission android:name="android.permission.INTERNET" />
-    <uses-permission android:name="android.permission.RECORD_AUDIO" />
-    <uses-feature android:name="android.hardware.microphone" android:required="false" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
+    <!-- Fork: IPTV recordings run in a dataSync foreground service. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
+    <!-- Fork: IPTV recordings. An exact alarm is the only way Android 12+ lets the app start its recording
+         service from the background shortly before a recording; special access, no runtime prompt. Without
+         it the service is held for longer instead. -->
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <!--
+        Fork: voice typing in Search. Some Android TV keyboards only listen
+        when the app holding the text field has microphone access, on every
+        Android version, so this is the single entry for upstream's
+        Google TV voice search too.
+        Optional hardware, so TVs without a microphone can still install the app.
+    -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <uses-feature android:name="android.hardware.microphone" android:required="false" />
     <uses-permission android:name="com.android.providers.tv.permission.WRITE_EPG_DATA" />
     <uses-permission android:name="com.android.providers.tv.permission.READ_EPG_DATA" />
 
@@ -139,5 +152,20 @@
                 android:value="androidx.startup"
                 tools:node="remove" />
         </provider>
+        <!-- Fork: IPTV recordings keep the process alive in the background (dataSync). -->
+        <service
+            android:name="org.siloserver.silo.common.iptv.record.IptvRecordingService"
+            android:exported="false"
+            android:foregroundServiceType="dataSync" />
+        <!-- Fork: wakes the app shortly before an IPTV recording (exact alarm; starts the service above). -->
+        <receiver
+            android:name="org.siloserver.silo.common.iptv.record.IptvRecordingAlarmReceiver"
+            android:exported="false" />
+        <!-- Fork: plays YouTube trailers in-app (no YouTube profile picker). -->
+        <activity
+            android:name="org.siloserver.silo.common.ui.YoutubeTrailerActivity"
+            android:exported="false"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|navigation|density|fontScale|locale|layoutDirection|uiMode"
+            android:theme="@android:style/Theme.Black.NoTitleBar.Fullscreen" />
     </application>
 </manifest>

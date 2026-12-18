@@ -364,7 +364,8 @@ fun MainScreen(
         )
     }
     val monitoredSeries by koinInject<org.siloserver.silo.common.downloads.SeriesMonitors>().monitors.collectAsState(initial = emptyList())
-    val visibleTabs = remember(mediaCapabilities, downloadRecords, activeScopeLocalBytes, monitoredSeries.size) {
+    val showLiveTv = org.siloserver.silo.android.ui.screens.livetv.rememberShowLiveTvTab(currentTab == Tab.LiveTv) // fork: IPTV
+    val visibleTabs = remember(mediaCapabilities, downloadRecords, activeScopeLocalBytes, monitoredSeries.size, showLiveTv) {
         val hasAnyDownload = shouldShowDownloadsTab(
             serverRecordCount = downloadRecords.size,
             activeScopeLocalBytes = activeScopeLocalBytes,
@@ -374,6 +375,7 @@ fun MainScreen(
         visibleMobileTabs(
             capabilities = mediaCapabilities,
             showDownloads = hasAnyDownload,
+            showLiveTv = showLiveTv,
         )
     }
 
@@ -632,6 +634,7 @@ fun MainScreen(
                                         section.id,
                                         context.sectionTitle(section),
                                         isCollection = section.listsCollection,
+                                        sectionType = section.sectionType,
                                     ).route,
                                 )
                             },
@@ -721,6 +724,23 @@ fun MainScreen(
                             },
                         )
                     }
+                    // fork: IPTV. Paints its own header, like Calendar.
+                    Tab.LiveTv -> org.siloserver.silo.android.ui.screens.livetv.LiveTvTabScreen(
+                        navController = navController,
+                        headerActions = {
+                            TabTopBarActions(
+                                activeProfile = headerState.activeProfile,
+                                remoteControl = remoteControl,
+                                onSearchClick = { navController.navigate(Route.Search().route) },
+                                onRequestsClick = requestsMenuAction,
+                                onWatchPartyClick = watchPartyMenuAction,
+                                onSettingsClick = { navController.navigate(Route.Settings.route) },
+                                onSwitchProfileClick = ::switchProfileFromMenu,
+                                onChangeAccountClick = ::changeAccountFromMenu,
+                                onSignOutClick = ::signOutFromProfileMenu,
+                            )
+                        },
+                    )
                     Tab.Downloads -> CompositionLocalProvider(LocalTabHeaderScrim provides headerScrim) {
                         org.siloserver.silo.android.ui.screens.downloads.DownloadsScreen(
                             // Tap on a downloaded row goes directly to the right

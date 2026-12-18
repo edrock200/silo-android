@@ -487,6 +487,7 @@ fun SeriesDetailContent(
                     onPlay = onPlay,
                     playEnabled = playEnabled,
                     besidePlay = playbackSelector.takeIf { isLandscape },
+                    onPlayTrailer = rememberHeroTrailerAction(detail, onPlayExtra),
                     primaryProgress = primaryProgress,
                     isFavorite = isFavorite,
                     isInWatchlist = isInWatchlist,
