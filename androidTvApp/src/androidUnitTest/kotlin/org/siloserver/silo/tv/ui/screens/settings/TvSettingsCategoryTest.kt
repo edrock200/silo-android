@@ -12,6 +12,8 @@ class TvSettingsCategoryTest {
                 TvSettingsCategory.Appearance,
                 TvSettingsCategory.Playback,
                 TvSettingsCategory.Subtitles,
+                // Fork: IPTV.
+                TvSettingsCategory.LiveTv,
                 TvSettingsCategory.AccountServer,
                 TvSettingsCategory.SupportAbout,
             ),
