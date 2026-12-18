@@ -87,6 +87,9 @@ sealed class TvRoute(val route: String) {
     // --- Profile selection (no drawer) ---
     data object ProfileSelection : TvRoute("profiles")
 
+    /** Fork: the admin console, for administrator accounts. */
+    data object AdminConsole : TvRoute("admin")
+
     // --- Profile management (no drawer) ---
     data object CreateProfile : TvRoute("profiles/create")
 
@@ -340,12 +343,16 @@ sealed class TvRoute(val route: String) {
         val title: String,
         val libraryId: Int? = null,
         val mediaScope: String? = null,
+        /** Fork: the row's section type, so a progress row's page can remove cards. */
+        val sectionType: String? = null,
     ) : TvRoute(
         "section/${sectionId.routeEncode()}?title=${title.routeEncode()}" +
-            "&libraryId=${libraryId?.toString().orEmpty()}&mediaScope=${mediaScope.orEmpty().routeEncode()}",
+            "&libraryId=${libraryId?.toString().orEmpty()}&mediaScope=${mediaScope.orEmpty().routeEncode()}" +
+            "&sectionType=${sectionType.orEmpty().routeEncode()}",
     ) {
         companion object {
-            const val ROUTE = "section/{sectionId}?title={title}&libraryId={libraryId}&mediaScope={mediaScope}"
+            const val ROUTE = "section/{sectionId}?title={title}&libraryId={libraryId}&mediaScope={mediaScope}&sectionType={sectionType}"
+            const val ARG_SECTION_TYPE = "sectionType"
             const val ARG_SECTION_ID = "sectionId"
             const val ARG_TITLE = "title"
             const val ARG_LIBRARY_ID = "libraryId"
@@ -434,6 +441,9 @@ sealed class TvMainRoute(val route: String) {
 
     /** Upcoming releases by week — opened from the profile menu. */
     data object Calendar : TvMainRoute("main/calendar")
+
+    /** Fork: the Live TV tab (IPTV). */
+    data object LiveTv : TvMainRoute("main/livetv")
 
     /** Global cross-library catalog browse — opened from Settings. */
     data object Browse : TvMainRoute("main/browse")

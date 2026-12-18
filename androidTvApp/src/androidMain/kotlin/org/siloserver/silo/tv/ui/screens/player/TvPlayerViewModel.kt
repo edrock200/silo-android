@@ -802,6 +802,8 @@ internal object TvPlayerErrors {
     const val LIVE_SUBTITLES_INTERRUPTED = "Live subtitles were interrupted."
     const val TRANSLATED_NOT_REFRESHED = "Translated, but the subtitle list could not be refreshed."
     const val PROCESSING_IN_BACKGROUND = "Processing in background"
+    // Fork: the server did not confirm a cancel.
+    const val AI_CANCEL_FAILED = "Couldn't cancel AI subtitles. The job may still finish and add its track."
 
     @StringRes
     fun res(english: String): Int? = when (english) {
@@ -838,6 +840,7 @@ internal object TvPlayerErrors {
         LIVE_SUBTITLES_INTERRUPTED -> CommonR.string.player_liveSubtitles_interrupted
         TRANSLATED_NOT_REFRESHED -> CommonR.string.player_subtitleTools_translatedNotRefreshed
         PROCESSING_IN_BACKGROUND -> CommonR.string.player_subtitleTools_processingInBackground
+        AI_CANCEL_FAILED -> CommonR.string.fork_aiSubtitles_cancelFailed
         // The shared terminal fallback, for paths that keep only the English (a replacement-load toast).
         SERVER_TERMINAL_FALLBACK_MESSAGE -> CommonR.string.player_error_playbackUnavailable
         else -> null
@@ -1099,6 +1102,9 @@ class TvPlayerViewModel(
 
         /** The failure's message to the server; never the action's reason, and never shown. */
         private const val DIRECT_PATH_FAILURE_NOTICE = "The media path stopped responding."
+
+        // Fork: how long to wait for the finished track's row before replanning.
+        private const val AI_SUBTITLE_READY_FALLBACK_MS = 5_000L
         const val SERVER_UNREACHABLE_MESSAGE = TvPlayerErrors.SERVER_UNREACHABLE
         // A transient network blip retries the same route this many times before
         // demoting to a server transcode (resets once playback progresses).
@@ -5022,6 +5028,35 @@ class TvPlayerViewModel(
     val pendingLocalAudioSelection: StateFlow<LocalAudioSelection?> =
         _pendingLocalAudioSelection.asStateFlow()
 
+    /**
+     * Fork: "From audio" sources for the AI dialog, indexed by the server's
+     * audio-track ordinal for the playing file. The server resolves the job's
+     * source_index against that list; a remuxed or transcoded stream muxes one
+     * audio track, so the ExoPlayer group ordinal was always 0 and a dubbed
+     * track transcribed the original language. Falls back to the mounted
+     * tracks when the catalog list is unknown.
+     */
+    fun aiAudioSources(): List<PlayerTrackEntry> {
+        val state = _uiState.value
+        val catalog = catalogAudioTracks(state)
+        if (catalog.isEmpty()) return state.audioTracks
+        val selected = state.desiredAudioOrdinal ?: selectedServerAudioTrackIndex(
+            selectedPlayerOrdinal = state.audioTracks.firstOrNull { it.isSelected }?.index,
+            catalogAudioTracks = catalog,
+            currentPlanTrackIndex = state.playbackPlan?.selectedTracks?.audioIndex,
+        )
+        return catalog.mapIndexed { ordinal, track ->
+            PlayerTrackEntry(
+                index = ordinal,
+                label = track.title.orEmpty(),
+                language = track.language,
+                isSelected = ordinal == selected,
+                codecOrMime = track.codec,
+                channelCount = track.channels ?: 0,
+            )
+        }
+    }
+
     private fun catalogAudioTracks(state: UiState): List<AudioTrack> = state.fileVersions
         .firstOrNull { it.fileId == (state.selectedFileId ?: state.mediaFileId) }
         ?.audioTracks
@@ -8732,6 +8767,25 @@ class TvPlayerViewModel(
                     tvSubtitleIdentity(readyRow),
                 )
                 if (selected) pendingAuthoritativeSubtitleDownloadId = null
+            } else if (source == TvSubtitleRefreshSource.AiCompletion && autoSelectSubtitleId != null) {
+                // Fork: the new track normally arrives as a realtime
+                // subtitle_ready event. If that event is missed, the job
+                // finished but the track never appeared. Replan once after a
+                // short wait so the session's inventory picks it up.
+                viewModelScope.launch {
+                    delay(AI_SUBTITLE_READY_FALLBACK_MS)
+                    val current = _uiState.value
+                    if (current.sessionId == sessionId &&
+                        pendingAuthoritativeSubtitleDownloadId == autoSelectSubtitleId &&
+                        authoritativeSubtitleReadyRows[sessionId to autoSelectSubtitleId] == null
+                    ) {
+                        startProtocolV3Replan(
+                            classification = "subtitle_inventory_changed",
+                            notice = "Subtitle inventory changed. Refreshing playback metadata.",
+                            state = current,
+                        )
+                    }
+                }
             }
             return true
         }
@@ -8771,6 +8825,20 @@ class TvPlayerViewModel(
             subtitleTracks = downloadedRows,
             autoSelectDownloadId = autoSelectSubtitleId,
         )
+    }
+
+    /**
+     * Fork: `subtitle_translation_completed` carries the finished track's
+     * inventory row. Applied like `subtitle_ready` when that row is not
+     * listed yet; a malformed row is ignored here (no replan), since the job
+     * poll's own fallback still covers it.
+     */
+    internal suspend fun applyAiCompletedSubtitleTrack(update: PlaybackSubtitleReady) {
+        val trackId = update.track?.trackId?.takeIf { it.isNotBlank() } ?: return
+        val state = _uiState.value
+        if (state.subtitleUrls.any { it.serverTrackId == trackId }) return
+        if (applyAuthoritativeSubtitleReadyTrack(state.subtitleUrls, update) == null) return
+        applySubtitleReady(update)
     }
 
     /** Applies one exact server-minted V3 inventory row from realtime. */
@@ -9043,7 +9111,15 @@ class TvPlayerViewModel(
         liveSubtitles.ended()
         _aiTranslate.update { it.copy(phase = AiJobPhase.Idle) }
         if (jobId != null && owner != null) {
-            viewModelScope.launch { subtitlesRepository.cancelJob(jobId, owner) }
+            viewModelScope.launch {
+                if (subtitlesRepository.cancelJob(jobId, owner) !is ApiResult.Success) {
+                    showPlayerMessage(
+                        TvPlayerErrors.AI_CANCEL_FAILED,
+                        durationMs = 10_000L,
+                        textRes = CommonR.string.fork_aiSubtitles_cancelFailed,
+                    )
+                }
+            }
         }
     }
 

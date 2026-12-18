@@ -48,6 +48,8 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import org.siloserver.silo.common.ui.marquee.MarqueeBackdrop
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
+import org.siloserver.silo.tv.ui.screens.livetv.player.tvIptvPlayerGraph
+import org.siloserver.silo.tv.ui.screens.livetv.tvIptvGraph
 import org.siloserver.silo.common.player.video.VideoPlayerRouteArgs
 import org.siloserver.silo.model.catalog.isAudiobookItemType
 import org.siloserver.silo.network.ServerRegistry
@@ -1232,6 +1234,7 @@ fun TvAppNavigation(
     ) {
         MarqueeBackdrop(mirrored = true)
     }
+    org.siloserver.silo.tv.ui.screens.livetv.TvIptvAppHost(navController) // Fork: IPTV
     // One guard for every card, on whichever page it is.
     val cardPlayGuard = rememberTvWatchPartyPlayGuard()
     TvWatchPartyPlayGuardDialog(cardPlayGuard)
@@ -1650,8 +1653,8 @@ fun TvAppNavigation(
                         launchSingleTop = true
                     }
                 },
-                onOpenSectionBrowse = { sectionId, title, libraryId, mediaScope ->
-                    navController.navigate(TvRoute.SectionBrowse(sectionId, title, libraryId, mediaScope).route) {
+                onOpenSectionBrowse = { sectionId, title, libraryId, mediaScope, sectionType ->
+                    navController.navigate(TvRoute.SectionBrowse(sectionId, title, libraryId, mediaScope, sectionType).route) {
                         launchSingleTop = true
                     }
                 },
@@ -1659,6 +1662,9 @@ fun TvAppNavigation(
                 // Where Switch Server was: other accounts and servers.
                 onChangeAccount = {
                     navController.navigate(TvRoute.ChangeAccount().route) { launchSingleTop = true }
+                },
+                onOpenAdmin = {
+                    navController.navigate(TvRoute.AdminConsole.route) { launchSingleTop = true }
                 },
                 // The profile menu's Add Profile, offered while the open
                 // account has one profile. Household management acts as the
@@ -2237,6 +2243,22 @@ fun TvAppNavigation(
             )
         }
 
+        tvIptvPlayerGraph(navController)
+        tvIptvGraph(navController) // Fork: IPTV pages
+        composable(TvRoute.AdminConsole.route) {
+            org.siloserver.silo.tv.ui.screens.admin.TvAdminConsoleScreen(
+                onClose = { navController.popBackStack() },
+                onSwitchProfile = {
+                    scope.launch {
+                        navController.navigate(TvRoute.ProfileSelection.route) {
+                            popUpTo(TvRoute.Main.route) { inclusive = true }
+                        }
+                        activeProfileReset.clearActiveProfile()
+                    }
+                },
+            )
+        }
+
         composable(
             route = TvRoute.WatchPartyHub.ROUTE,
             arguments = listOf(
@@ -2394,6 +2416,10 @@ fun TvAppNavigation(
                     type = NavType.StringType
                     defaultValue = ""
                 },
+                navArgument(TvRoute.SectionBrowse.ARG_SECTION_TYPE) {
+                    type = NavType.StringType
+                    defaultValue = ""
+                },
             ),
         ) { backStack ->
             val sectionId = backStack.arguments
@@ -2408,6 +2434,8 @@ fun TvAppNavigation(
                     libraryId = libraryId,
                     mediaScope = backStack.arguments?.getString(TvRoute.SectionBrowse.ARG_MEDIA_SCOPE)
                         ?.takeIf { it in setOf("movie", "series") },
+                    sectionType = backStack.arguments?.getString(TvRoute.SectionBrowse.ARG_SECTION_TYPE)
+                        ?.takeIf { it.isNotBlank() },
                 ),
                 // An episode opens its series at that episode, as Home's rows do.
                 onItemClick = { item ->
