@@ -6,6 +6,28 @@ button, live AI subtitles, and an admin console. Fork builds use the upstream pu
 APKs are on the
 [`apk-builds`](https://github.com/edrock200/silo-android/tree/apk-builds) branch.
 
+## 1.2.0-hevc (build 93) — 2026-12-18
+
+Based on upstream `main` at `550368a13` (public version 1.2.0, tester build
+`v1.2.0-beta.33`). Fork changes (including Live TV) are carried over. Signed
+with the same key as build 46. The admin spec is unchanged.
+
+### Upstream changes since the previous build
+
+- perf(phone): show Manage as soon as access is confirmed (#1268)
+- feat(tv): bring Home actions to Recommended library rows (#1266)
+- fix(detail): show the title when logo artwork fails (#1267)
+- fix(phone): remove Manage from Home and library card menus (#1269)
+- fix(phone): align the first row across tabs and clarify navigation (#1258)
+- feat(phone): group Settings rows and clarify account controls (#1259)
+- feat(phone): open compact menus and dialogs near the tap (#1260)
+- feat(cast): keep phone and TV controls in sync through first frame (#1261)
+- feat(phone): add collection, trailer and download actions to title menus (#1262)
+- feat(phone): let viewers mark recommendations as not interested (#1265)
+- feat(detail): resume the selected version locally or on TV (#1263)
+- feat(phone): pull down to dismiss any detail page (#1264)
+- fix(tv): focus the description only when text is cut off (#1272)
+
 ## 1.2.0-hevc (build 92) — 2026-12-17
 
 Based on upstream `main` at `765358ac2` (public version 1.2.0, tester build
