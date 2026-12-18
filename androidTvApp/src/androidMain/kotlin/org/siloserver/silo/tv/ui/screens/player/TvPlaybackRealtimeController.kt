@@ -124,6 +124,11 @@ class TvPlaybackRealtimeController(
                 viewModel.applySubtitleSyncUpdated(decodePlaybackSubtitleSyncUpdated(event))
             "subtitle_translation_started", "subtitle_translation_cues" ->
                 decodePlaybackSubtitleTranslation(event)?.let(viewModel::applySubtitleTranslation)
+            // Fork: it carries the same inventory row as subtitle_ready, so a missed
+            // subtitle_ready doesn't leave the finished track unknown.
+            "subtitle_translation_completed" -> if (event.payload["track"] != null) {
+                viewModel.applyAiCompletedSubtitleTrack(decodePlaybackSubtitleReady(event))
+            }
             "markers_updated" -> viewModel.applyMarkersUpdate(decodeMarkersUpdate(event))
             // chapter_thumbnail_ready: no scrubber-thumbnail UI yet → nothing to update.
             else -> { /* ignore */ }
