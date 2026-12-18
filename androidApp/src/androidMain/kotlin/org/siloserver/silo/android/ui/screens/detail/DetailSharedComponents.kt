@@ -24,6 +24,7 @@ import androidx.compose.ui.res.stringResource
 import org.siloserver.silo.common.R as CommonR
 import org.siloserver.silo.model.catalog.seriesHeroBackdrop
 import org.siloserver.silo.android.ui.components.MediaActionMenu
+import org.siloserver.silo.android.ui.components.SiloDropdownMenuItem
 import org.siloserver.silo.android.ui.components.WatchedActionRow
 import org.siloserver.silo.android.ui.components.MediaActionRow
 import org.siloserver.silo.android.ui.screens.watchparty.DetailPartyAction
@@ -1688,6 +1689,8 @@ fun HeroActionStack(
     /** See [PrimaryPillButton]'s `playsOnConnectedTv`. */
     playsOnConnectedTv: Boolean = true,
     primaryIcon: ImageVector = Icons.Filled.PlayArrow,
+    /** Fork: plays the item's main trailer. Null hides the Trailer button. */
+    onPlayTrailer: (() -> Unit)? = null,
 ) {
     var showResumeDialog by remember { mutableStateOf(false) }
     Column(
@@ -1704,11 +1707,41 @@ fun HeroActionStack(
                 icon = primaryIcon,
             )
         }
+        // Fork: six equal columns are too tight on a narrow phone, so with
+        // Download and More both present the Trailer action moves into More.
+        val trailerInRow = onPlayTrailer != null && !(downloadSlot != null && overflow != null)
+        val overflowMenu: (@Composable (dismiss: () -> Unit) -> Unit)? =
+            if (onPlayTrailer != null && !trailerInRow && overflow != null) {
+                { dismiss ->
+                    SiloDropdownMenuItem(
+                        text = { Text(stringResource(CommonR.string.catalog_extra_trailer)) },
+                        leadingIcon = { Icon(Icons.Filled.OndemandVideo, contentDescription = null) },
+                        onClick = {
+                            dismiss()
+                            onPlayTrailer()
+                        },
+                    )
+                    overflow(dismiss)
+                }
+            } else {
+                overflow
+            }
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceEvenly,
             verticalAlignment = Alignment.Top,
         ) {
+            if (trailerInRow && onPlayTrailer != null) {
+                CircleActionButton(
+                    icon = Icons.Filled.OndemandVideo,
+                    activeIcon = Icons.Filled.OndemandVideo,
+                    isActive = false,
+                    contentDescription = stringResource(CommonR.string.catalog_extra_trailer),
+                    onClick = onPlayTrailer,
+                    label = stringResource(CommonR.string.catalog_extra_trailer),
+                    modifier = Modifier.weight(1f),
+                )
+            }
             CircleActionButton(
                 icon = Icons.Filled.FavoriteBorder,
                 activeIcon = Icons.Filled.Favorite,
@@ -1755,9 +1788,9 @@ fun HeroActionStack(
                     Text(stringResource(CommonR.string.detail_download), fontSize = 10.sp, fontWeight = FontWeight.Medium, color = Color.White.copy(alpha = 0.60f))
                 }
             }
-            if (overflow != null) {
+            if (overflowMenu != null) {
                 CircleOverflowButton(
-                    menuContent = overflow,
+                    menuContent = overflowMenu,
                     modifier = Modifier.weight(1f),
                 )
             }
