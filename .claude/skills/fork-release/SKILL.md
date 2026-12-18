@@ -6,7 +6,7 @@ description: Sync this fork (edrock200/silo-android) with upstream Silo-Server/s
 # Fork release: sync upstream, patch, build, publish
 
 This fork adds three features on top of upstream: **HEVC Level Override**
-(TV: Settings → Playback → Streaming; phone: Settings → Playback → Decoder),
+(TV: Settings → Playback → Advanced; phone: Settings → Playback → Decoder),
 **in-app YouTube trailers**, and a **Trailer button** next to Play. Each
 release rebases those commits onto upstream `main` and ships optimized APKs
 for both apps.
