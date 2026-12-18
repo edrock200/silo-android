@@ -60,7 +60,7 @@ Keep private data and PR media out of git.
 ## Fork: edrock200/silo-android
 
 This checkout is a fork of Silo-Server/silo-android that adds an **HEVC Level
-Override** setting (TV: Settings → Playback → Streaming; phone: Settings → Playback →
+Override** setting (TV: Settings → Playback → Advanced; phone: Settings → Playback →
 Decoder). It reports a user-chosen HEVC level to the server so files tagged
 above the decoder's advertised level direct play. It also plays YouTube
 trailers inside Silo (`YoutubeTrailerActivity`, YouTube's embedded player)
