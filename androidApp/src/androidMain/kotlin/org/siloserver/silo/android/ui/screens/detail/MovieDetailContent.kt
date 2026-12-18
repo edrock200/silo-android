@@ -238,6 +238,7 @@ fun MovieDetailContent(
                     primaryLabel = primaryLabel,
                     onPlay = onPlay,
                     besidePlay = playbackSelector.takeIf { isLandscape },
+                    onPlayTrailer = rememberHeroTrailerAction(detail, onPlayExtra),
                     primaryProgress = primaryProgress,
                     isFavorite = isFavorite,
                     isInWatchlist = isInWatchlist,

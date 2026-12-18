@@ -111,6 +111,8 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navDeepLink
 import androidx.navigation.navArgument
 import kotlinx.coroutines.flow.Flow
+import org.siloserver.silo.android.ui.screens.livetv.phoneIptvGraph
+import org.siloserver.silo.android.ui.screens.livetv.player.phoneIptvPlayerGraph
 import kotlinx.coroutines.flow.map
 import org.siloserver.silo.android.cast.GoogleCastMiniBar
 import org.siloserver.silo.android.cast.SiloCastController
@@ -167,6 +169,9 @@ import org.siloserver.silo.android.ui.screens.profiles.toProfile
 import org.siloserver.silo.model.profile.householdPrimary
 import org.siloserver.silo.viewmodel.MenuAddProfileSession
 import org.siloserver.silo.android.ui.screens.requests.MyRequestsScreen
+import org.siloserver.silo.android.ui.screens.admin.AdminConsoleScreen
+import org.siloserver.silo.common.admin.AdminAccess
+import org.siloserver.silo.common.admin.AdminAvailability
 import org.siloserver.silo.android.ui.screens.requests.RequestDiscoverRowScreen
 import org.siloserver.silo.android.ui.screens.requests.RequestDetailScreen
 import org.siloserver.silo.android.ui.screens.requests.RequestsScreen
@@ -1319,6 +1324,19 @@ fun AppNavigation(
     LaunchedEffect(remoteDevices, siloCastController) {
         remoteDevices.moves.collect(siloCastController::follow)
     }
+    // Fork: offer the admin console to administrator accounts. Checked again
+    // whenever the signed-in profile changes, and retried while the server
+    // hasn't answered.
+    val adminAccess: AdminAccess = org.koin.compose.koinInject()
+    val adminAvailability by produceState(AdminAvailability.Unknown, overlaySessionKey) {
+        value = AdminAvailability.Unknown
+        if (overlaySessionKey != null) adminAccess.checkUntilKnown { value = it }
+    }
+    val openAdminConsole: (() -> Unit)? = remember(adminAvailability, navController) {
+        if (adminAvailability == AdminAvailability.Available || adminAvailability == AdminAvailability.NeedsPrimaryProfile) {
+            { navController.navigate(Route.AdminConsole.route) { launchSingleTop = true } }
+        } else null
+    }
 
     ProvideCardOverlays(store = overlayPrefsStore, sessionKey = overlaySessionKey) {
     ProvideCardPresentation(store = cardPresentationStore, sessionKey = overlaySessionKey) {
@@ -1348,6 +1366,7 @@ fun AppNavigation(
         LocalTabBarMotion provides tabBarMotion,
         LocalGlassBackdrop provides glassBackdrop,
         LocalDownloadedContentIds provides rememberDownloadedContentIds(),
+        LocalAdminConsole provides openAdminConsole,
     ) {
     val soloWindow by soloPlayer.window.collectAsState()
     // Menus open in their own window over this one, and their glass samples it.
@@ -2214,6 +2233,7 @@ fun AppNavigation(
                 onReportSelected = { reportId ->
                     navController.navigate(Route.DiagnosticsReport(reportId).route)
                 },
+                onOpenLiveTv = { navController.navigate(org.siloserver.silo.common.iptv.IptvRoutes.SETTINGS) }, // fork: IPTV
                 onLoggedOut = {
                     navController.navigate(serverRegistry.routeAfterSignOut()) {
                         popUpTo(0) { inclusive = true }
@@ -2353,6 +2373,14 @@ fun AppNavigation(
                 initialMediaType = MobileSearchMediaType.fromRouteValue(
                     backStackEntry.arguments?.getString("mediaType"),
                 ),
+            )
+        }
+
+        // ---- Admin (fork) ----
+        composable(Route.AdminConsole.route) {
+            AdminConsoleScreen(
+                onClose = { navController.popBackStack() },
+                onSwitchProfile = switchProfile,
             )
         }
 
@@ -2501,6 +2529,11 @@ fun AppNavigation(
                     type = NavType.BoolType
                     defaultValue = false
                 },
+                navArgument("sectionType") {
+                    type = NavType.StringType
+                    nullable = true
+                    defaultValue = null
+                },
             ),
         ) { backStackEntry ->
             val libraryId = backStackEntry.arguments?.getString("libraryId")?.toIntOrNull()
@@ -2512,6 +2545,7 @@ fun AppNavigation(
                     mediaScope = backStackEntry.arguments?.getString("mediaScope")
                         ?.takeIf { it in setOf("movie", "series") },
                     isCollection = backStackEntry.arguments?.getBoolean("collection") == true,
+                    sectionType = backStackEntry.arguments?.getString("sectionType")?.takeIf { it.isNotBlank() },
                 ),
                 onBackClick = { navController.popBackStack() },
                 // Unscoped, as on the collection's own page.
@@ -2954,6 +2988,8 @@ fun AppNavigation(
                 },
             )
         }
+        phoneIptvPlayerGraph(navController)
+        phoneIptvGraph(navController, livePlayback) // fork: IPTV screens
         composable(Route.Calendar.route) {
             MainScreen(navController, Tab.Calendar, livePlayback)
         }
@@ -3164,6 +3200,7 @@ fun AppNavigation(
             Route.BookReader.ROUTE,
             Route.SiloCastRemote.route,
         )
+        org.siloserver.silo.android.ui.screens.livetv.IptvPhoneHost(navController) // fork: IPTV reminders
         org.siloserver.silo.android.ui.screens.pairing.CompanionPairingHost(
             enabled = currentRoute != null && currentRoute !in companionHiddenRoutes &&
                 soloWindow != SoloPlayerWindow.FullScreen,

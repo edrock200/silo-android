@@ -42,6 +42,7 @@ import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.outlined.ClosedCaption
 import androidx.compose.material.icons.outlined.Dns
 import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.outlined.LiveTv
 import androidx.compose.material.icons.outlined.Palette
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.SmartDisplay
@@ -119,6 +120,8 @@ import org.siloserver.silo.common.profiles.ProfileLaunchBehavior
 import org.siloserver.silo.common.settings.SettingsPage
 import org.siloserver.silo.common.settings.CardPresentationSupport
 import org.siloserver.silo.common.settings.ConnectionSpeedSettingsModel
+import org.siloserver.silo.common.settings.HevcLevelOverrideOptions
+import org.siloserver.silo.common.settings.hevcLevelOverrideLabel
 import org.siloserver.silo.common.settings.SeekIntervalSettingsModel
 import org.siloserver.silo.common.settings.SeekIntervalSettingsUiState
 import org.siloserver.silo.common.settings.TitleArtStore
@@ -332,6 +335,7 @@ fun TvSettingsScreen(
         onDolbyVisionEnabledChanged = viewModel::onDolbyVisionEnabledChanged,
         onDvProfile7HDR10FallbackChanged = viewModel::onDvProfile7HDR10FallbackChanged,
         onForceHdrPassthroughChanged = viewModel::onForceHdrPassthroughChanged,
+        onHevcLevelOverrideChanged = viewModel::onHevcLevelOverrideChanged, // Fork
         onTrueBlackBarsChanged = viewModel::onTrueBlackBarsChanged,
         onAppPackedAudioPassthroughChanged = viewModel::onAppPackedAudioPassthroughChanged,
         onPassOutThresholdChanged = viewModel::onPassOutThresholdChanged,
@@ -414,6 +418,13 @@ internal enum class TvSettingsCategory(
         blurb = CommonR.string.settings_category_subtitlesSubtitle,
         icon = Icons.Outlined.ClosedCaption,
     ),
+    // Fork: IPTV sources, PIN and locked groups.
+    LiveTv(
+        title = CommonR.string.fork_iptv_tv_liveTv,
+        railDescription = CommonR.string.fork_iptv_tv_settingsRail,
+        blurb = CommonR.string.fork_iptv_tv_settingsBlurb,
+        icon = Icons.Outlined.LiveTv,
+    ),
     AccountServer(
         title = CommonR.string.settings_category_accountServer,
         railDescription = CommonR.string.settings_category_accountServerSubtitle,
@@ -493,6 +504,7 @@ private fun SettingsSplitLayout(
     onDolbyVisionEnabledChanged: (Boolean) -> Unit,
     onDvProfile7HDR10FallbackChanged: (Boolean) -> Unit,
     onForceHdrPassthroughChanged: (Boolean) -> Unit,
+    onHevcLevelOverrideChanged: (Int) -> Unit, // Fork
     onTrueBlackBarsChanged: (Boolean) -> Unit,
     onAppPackedAudioPassthroughChanged: (Boolean) -> Unit,
     onPassOutThresholdChanged: (Int) -> Unit,
@@ -587,6 +599,7 @@ private fun SettingsSplitLayout(
             onDolbyVisionEnabledChanged = onDolbyVisionEnabledChanged,
             onDvProfile7HDR10FallbackChanged = onDvProfile7HDR10FallbackChanged,
             onForceHdrPassthroughChanged = onForceHdrPassthroughChanged,
+            onHevcLevelOverrideChanged = onHevcLevelOverrideChanged, // Fork
             onTrueBlackBarsChanged = onTrueBlackBarsChanged,
             onAppPackedAudioPassthroughChanged = onAppPackedAudioPassthroughChanged,
             onPassOutThresholdChanged = onPassOutThresholdChanged,
@@ -870,6 +883,7 @@ private fun SettingsDetailPane(
     onDolbyVisionEnabledChanged: (Boolean) -> Unit,
     onDvProfile7HDR10FallbackChanged: (Boolean) -> Unit,
     onForceHdrPassthroughChanged: (Boolean) -> Unit,
+    onHevcLevelOverrideChanged: (Int) -> Unit, // Fork
     onTrueBlackBarsChanged: (Boolean) -> Unit,
     onAppPackedAudioPassthroughChanged: (Boolean) -> Unit,
     onPassOutThresholdChanged: (Int) -> Unit,
@@ -964,6 +978,7 @@ private fun SettingsDetailPane(
                         onDolbyVisionEnabledChanged = onDolbyVisionEnabledChanged,
                         onDvProfile7HDR10FallbackChanged = onDvProfile7HDR10FallbackChanged,
                         onForceHdrPassthroughChanged = onForceHdrPassthroughChanged,
+                        onHevcLevelOverrideChanged = onHevcLevelOverrideChanged, // Fork
                         onTrueBlackBarsChanged = onTrueBlackBarsChanged,
                         onAppPackedAudioPassthroughChanged = onAppPackedAudioPassthroughChanged,
                         onPassOutThresholdChanged = onPassOutThresholdChanged,
@@ -1001,6 +1016,7 @@ private fun SettingsDetailPane(
                         firstFocusRequester = detailFocusRequester,
                         onManageServers = onManageServers,
                     )
+                    TvSettingsCategory.LiveTv -> org.siloserver.silo.tv.ui.screens.livetv.TvIptvSettingsPane(detailFocusRequester) // Fork
                     TvSettingsCategory.SupportAbout -> TvDiagnosticsSettingsPane(
                         state = diagnosticsState,
                         serverName = state.serverName,
@@ -1446,6 +1462,7 @@ private fun TvPlaybackSettingsPane(
     onDolbyVisionEnabledChanged: (Boolean) -> Unit,
     onDvProfile7HDR10FallbackChanged: (Boolean) -> Unit,
     onForceHdrPassthroughChanged: (Boolean) -> Unit,
+    onHevcLevelOverrideChanged: (Int) -> Unit, // Fork
     onTrueBlackBarsChanged: (Boolean) -> Unit,
     onAppPackedAudioPassthroughChanged: (Boolean) -> Unit,
     onPassOutThresholdChanged: (Int) -> Unit,
@@ -1492,6 +1509,7 @@ private fun TvPlaybackSettingsPane(
             onDvProfile7HDR10FallbackChanged = onDvProfile7HDR10FallbackChanged,
             onMatchContentFrameRateChanged = onMatchContentFrameRateChanged,
             onForceHdrPassthroughChanged = onForceHdrPassthroughChanged,
+            onHevcLevelOverrideChanged = onHevcLevelOverrideChanged, // Fork
             onTrueBlackBarsChanged = onTrueBlackBarsChanged,
             onAppPackedAudioPassthroughChanged = onAppPackedAudioPassthroughChanged,
         )
@@ -1847,9 +1865,12 @@ private fun TvPlaybackAdvancedPane(
     onDvProfile7HDR10FallbackChanged: (Boolean) -> Unit,
     onMatchContentFrameRateChanged: (Boolean) -> Unit,
     onForceHdrPassthroughChanged: (Boolean) -> Unit,
+    onHevcLevelOverrideChanged: (Int) -> Unit, // Fork
     onTrueBlackBarsChanged: (Boolean) -> Unit,
     onAppPackedAudioPassthroughChanged: (Boolean) -> Unit,
 ) {
+    // Fork: HEVC Level Override picker.
+    var hevcPickerOpen by remember { mutableStateOf(false) }
     TvSettingsPaneList {
         item {
             SettingsGroup(title = stringResource(CommonR.string.settings_playback_advanced)) {
@@ -1888,6 +1909,13 @@ private fun TvPlaybackAdvancedPane(
                     onCheckedChange = onForceHdrPassthroughChanged,
                     caption = stringResource(CommonR.string.settings_video_forceHdrWarning),
                 )
+                // Fork: the HEVC level this device reports to the server.
+                SettingsValueRow(
+                    label = stringResource(CommonR.string.fork_hevcLevelOverride_title),
+                    value = hevcLevelOverrideLabel(state.hevcLevelOverride, state.hevcDecoderMaxLevel),
+                    onClick = { hevcPickerOpen = true },
+                    caption = stringResource(CommonR.string.fork_hevcLevelOverride_footer),
+                )
                 SettingsToggleRow(
                     label = stringResource(CommonR.string.settings_video_trueBlackBars),
                     checked = state.trueBlackBars,
@@ -1901,6 +1929,20 @@ private fun TvPlaybackAdvancedPane(
                 )
             }
         }
+    }
+    if (hevcPickerOpen) {
+        TvSettingsPickerSheet(
+            title = stringResource(CommonR.string.fork_hevcLevelOverride_title),
+            options = HevcLevelOverrideOptions.options(state.hevcDecoderMaxLevel, state.hevcLevelOverride).map {
+                PickerOption(it.toString(), hevcLevelOverrideLabel(it, state.hevcDecoderMaxLevel))
+            },
+            selectedId = state.hevcLevelOverride.toString(),
+            onSelect = { id ->
+                id.toIntOrNull()?.let(onHevcLevelOverrideChanged)
+                hevcPickerOpen = false
+            },
+            onDismiss = { hevcPickerOpen = false },
+        )
     }
 }
 

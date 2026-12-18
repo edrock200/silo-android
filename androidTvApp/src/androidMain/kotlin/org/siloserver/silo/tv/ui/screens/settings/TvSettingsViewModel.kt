@@ -209,6 +209,9 @@ class TvSettingsViewModel(
         val subtitleMatchesDevice: Boolean = false,
         val dvProfile7HDR10Fallback: Boolean = false,
         val forceHdrPassthrough: Boolean = false,
+        val hevcLevelOverride: Int = 0,
+        /** Fork: the highest HEVC level the hardware decoder reports, null when unknown. */
+        val hevcDecoderMaxLevel: Int? = null,
         val trueBlackBars: Boolean = false,
         val appPackedAudioPassthrough: Boolean = false,
         val autoSkipCredits: Boolean = false,
@@ -601,6 +604,16 @@ class TvSettingsViewModel(
             playerSettingsStore.forceHdrPassthroughFlow.collect { value ->
                 _uiState.update { it.copy(forceHdrPassthrough = value) }
             }
+        }
+        viewModelScope.launch {
+            playerSettingsStore.hevcLevelOverrideFlow.collect { value ->
+                _uiState.update { it.copy(hevcLevelOverride = value) }
+            }
+        }
+        // Fork: the decoder's own HEVC level, for the override picker.
+        viewModelScope.launch(kotlinx.coroutines.Dispatchers.Default) {
+            val max = runCatching { org.siloserver.silo.common.player.MediaCodecCapabilitiesProbe.hardwareHevcMaxLevel() }.getOrNull()
+            _uiState.update { it.copy(hevcDecoderMaxLevel = max) }
         }
         viewModelScope.launch {
             playerSettingsStore.trueBlackBarsFlow.collect { value ->
@@ -1017,6 +1030,10 @@ class TvSettingsViewModel(
 
     fun onForceHdrPassthroughChanged(value: Boolean) {
         viewModelScope.launch { playerSettingsStore.setForceHdrPassthrough(value) }
+    }
+
+    fun onHevcLevelOverrideChanged(value: Int) {
+        viewModelScope.launch { playerSettingsStore.setHevcLevelOverride(value) }
     }
 
     fun onTrueBlackBarsChanged(value: Boolean) {
