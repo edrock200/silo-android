@@ -11,4 +11,9 @@
     <issue id="MissingQuantity">
         <ignore path="**/values-iw/strings_catalog.xml" />
     </issue>
+    <!-- Fork: IPTV reminder notifications (android-shared) are phone only; the TV
+         app shows reminders in the app and has no reminder receiver. -->
+    <issue id="NotificationPermission">
+        <ignore regexp="IptvReminderNotifications" />
+    </issue>
 </lint>

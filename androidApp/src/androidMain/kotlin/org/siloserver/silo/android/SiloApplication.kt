@@ -16,6 +16,7 @@ import org.siloserver.silo.android.push.AndroidPushRegistrationStarter
 import org.siloserver.silo.common.di.playerInfraModule
 import org.siloserver.silo.common.ui.marquee.marqueeModule
 import org.siloserver.silo.common.di.watchPartyModule
+import org.siloserver.silo.common.di.adminModule
 import org.siloserver.silo.common.di.playerModule
 import org.siloserver.silo.common.diagnostics.DiagnosticsCoordinator
 import org.siloserver.silo.common.diagnostics.DiagnosticsStartup
@@ -53,7 +54,7 @@ class SiloApplication : Application(), Configuration.Provider, SingletonImageLoa
         org.siloserver.silo.common.i18n.EnglishText.install(this)
         val koinApp = startKoin {
             androidContext(this@SiloApplication)
-            modules(sharedModules() + playerModule + playerInfraModule + marqueeModule + watchPartyModule + androidModule + diagnosticsModule)
+            modules(sharedModules() + playerModule + playerInfraModule + marqueeModule + watchPartyModule + adminModule + org.siloserver.silo.common.iptv.di.iptvModule + androidModule + diagnosticsModule)
         }
         DiagnosticsStartup.startCoordinator { koinApp.koin.get<DiagnosticsCoordinator>() }
         // Account-scoped preferences and local state: adopt pre-account values
@@ -72,6 +73,17 @@ class SiloApplication : Application(), Configuration.Provider, SingletonImageLoa
         koinApp.koin.get<org.siloserver.silo.repository.ImageCapabilitiesSession>().start(
             kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.IO),
         )
+        // Reports the user's HEVC level override in every capability claim.
+        runCatching {
+            org.siloserver.silo.common.settings.HevcLevelOverrideBinder.start(
+                kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.IO),
+                koinApp.koin.get(),
+            )
+        }.onFailure {
+            android.util.Log.w("SiloApplication", "HEVC level override binder init failed: ${it::class.simpleName}")
+        }
+        // Fork: device-side IPTV (refresh scheduling, profile scope). Guarded.
+        org.siloserver.silo.common.iptv.di.startIptv(koinApp.koin, this)
         // Profile-verification recovery: clears a profile whose PIN token the
         // server stopped accepting (after an access change), including when
         // background work hits it first. Guarded — never load-bearing.
