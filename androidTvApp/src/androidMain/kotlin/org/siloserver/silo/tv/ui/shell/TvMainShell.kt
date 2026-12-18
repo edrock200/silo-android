@@ -39,6 +39,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Logout
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.SwitchAccount
+import androidx.compose.material.icons.filled.AdminPanelSettings
 import androidx.compose.material.icons.filled.Inbox
 import androidx.compose.material.icons.filled.People
 import androidx.compose.material.icons.filled.PersonAdd
@@ -230,6 +231,7 @@ fun TvMainShell(
         libraryId: Int?,
         mediaScope: String?,
         isCollection: Boolean,
+        sectionType: String?,
     ) -> Unit,
     /** Runs the sign-out the user chose in [TvSignOutDialog]. */
     onSignOut: (removeServer: Boolean) -> Unit,
@@ -243,6 +245,8 @@ fun TvMainShell(
     onPlayItem: (contentId: String, type: String?, resumePositionSeconds: Double?, libraryId: Int?) -> Unit,
     /** Open the Watch Party hub. */
     onOpenWatchParty: () -> Unit,
+    /** Fork: open the admin console (administrator accounts only). */
+    onOpenAdmin: () -> Unit = {},
     // Plays the first pick of a shuffle started from a library screen.
     onPlayShuffle: (shuffle: org.siloserver.silo.model.shuffle.Shuffle, libraryId: Int?) -> Unit = { _, _ -> },
     onOpenPersonDetail: (personId: Long) -> Unit,
@@ -280,6 +284,18 @@ fun TvMainShell(
     // Settings → Experimental → Watch Party decides whether the entry shows.
     val watchPartyExposure: WatchPartyExposure = koinInject()
     val watchPartyEnabled by watchPartyExposure.enabled.collectAsState()
+    // Fork: the admin console shows for administrator accounts.
+    val adminAccess: org.siloserver.silo.common.admin.AdminAccess = koinInject()
+    val adminAvailability by produceState(
+        org.siloserver.silo.common.admin.AdminAvailability.Unknown,
+        activeServerEntry,
+        currentEntry?.destination?.route == TvMainRoute.Home.route,
+    ) {
+        // Answered from AdminAccess's cache after the first time; retried while the server hasn't answered.
+        adminAccess.checkUntilKnown { value = it }
+    }
+    val adminVisible = adminAvailability == org.siloserver.silo.common.admin.AdminAvailability.Available ||
+        adminAvailability == org.siloserver.silo.common.admin.AdminAvailability.NeedsPrimaryProfile
 
     // The raw list of libraries visible to this profile on TV, sorted by the
     // server's sort order (ebook-like libraries filtered out by visibleOnTv).
@@ -359,8 +375,9 @@ fun TvMainShell(
         showAudiobooksTab = runCatching { tvLibraryScopeStore.getShowAudiobooksTab() }.getOrDefault(showAudiobooksTab)
         showAudiobooksTabResolved = true
     }
-    val visibleRoots = remember(libraries, showAudiobooksTab) {
-        visibleTvRoots(libraries, showAudiobooks = showAudiobooksTab)
+    val showLiveTv by koinInject<org.siloserver.silo.common.iptv.IptvRepository>().hasLiveTv.collectAsState() // Fork: IPTV
+    val visibleRoots = remember(libraries, showAudiobooksTab, showLiveTv) {
+        visibleTvRoots(libraries, showAudiobooks = showAudiobooksTab, showLiveTv = showLiveTv)
     }
 
     // In-session scope/pill selections per library type. Scope selections are
@@ -636,13 +653,21 @@ fun TvMainShell(
             null,
             null,
             section.listsCollection,
+            section.sectionType,
         )
     }
     val openLibrarySection: (org.siloserver.silo.model.section.ResolvedSection, Int, String?) -> Unit =
         { section, libraryId, mediaScope ->
             restoreContentAfterDetail = true
             detailReturnRoot = null
-            onOpenSectionBrowse(section.id, context.sectionTitle(section), libraryId, mediaScope, section.listsCollection)
+            onOpenSectionBrowse(
+                section.id,
+                context.sectionTitle(section),
+                libraryId,
+                mediaScope,
+                section.listsCollection,
+                section.sectionType,
+            )
         }
     var contentUpFallback by remember { mutableStateOf<((Boolean) -> Boolean)?>(null) }
     // Feeds that registered the up-fallback slot, were superseded by a newer
@@ -1016,7 +1041,7 @@ fun TvMainShell(
         if (dest is TvRootDestination.LibraryType) {
             sectionRequestNonces[dest.type] = (sectionRequestNonces[dest.type] ?: 0) + 1
         }
-        if (dest == TvRootDestination.Calendar) {
+        if (dest == TvRootDestination.Calendar || dest == TvRootDestination.LiveTv) {
             // Calendar owns an explicit shell-token -> active-filter focus
             // handoff. Requesting the parent content group here races that
             // handoff and restores Home's last descendant during the route
@@ -1685,6 +1710,16 @@ fun TvMainShell(
                         onContentUpFallbackChanged = onContentUpFallback,
                     )
                 }
+                // Fork: IPTV
+                shellComposable(TvMainRoute.LiveTv.route) {
+                    org.siloserver.silo.tv.ui.screens.livetv.TvLiveTvScreen(
+                        onInitialContentFocus = { focusState.closeProfileMenuForContent() },
+                        onMoveUpToMenu = { focusState.requestMenuFocus(TvTopMenuPanel.Root(TvRootDestination.LiveTv)) },
+                        focusRequest = contentFocusRequest,
+                        onContentUpFallbackChanged = onContentUpFallback,
+                        onOpenSettings = { navigateToRoute(TvMainRoute.Settings.route) },
+                    )
+                }
                 shellComposable(TvMainRoute.Browse.route) {
                     TvBrowseScreen(
                         onOpenItemDetail = openContentItemDetail,
@@ -1927,6 +1962,8 @@ fun TvMainShell(
                 onRequests = openRequests,
                 showWatchParty = watchPartyEnabled,
                 onWatchParty = closeMenuAnd(onOpenWatchParty),
+                showAdmin = adminVisible,
+                onAdmin = closeMenuAnd(onOpenAdmin),
                 onSettings = {
                     // Keep focus on the dropdown row through the route fade.
                     // TvSettingsScreen closes the menu only after its General
@@ -2097,6 +2134,7 @@ private fun mapRouteToRoot(route: String): TvRootDestination? = when (route) {
     TvMainRoute.Music.route -> TvRootDestination.LibraryType(TvLibraryTabType.Music)
     TvMainRoute.Audiobooks.route -> TvRootDestination.LibraryType(TvLibraryTabType.Audiobooks)
     TvMainRoute.Calendar.route -> TvRootDestination.Calendar
+    TvMainRoute.LiveTv.route -> TvRootDestination.LiveTv
     TvMainRoute.ForYou.route -> TvRootDestination.ForYou
     // Search maps to null so no top tab is highlighted (trailing icon).
     // Request detail/Settings/Audio/Libraries are likewise non-tab.
@@ -2119,6 +2157,7 @@ private fun TvRootDestination.toRoute(): String = when (this) {
     TvRootDestination.Home -> TvMainRoute.Home.route
     TvRootDestination.ForYou -> TvMainRoute.ForYou.route
     TvRootDestination.Calendar -> TvMainRoute.Calendar.route
+    TvRootDestination.LiveTv -> TvMainRoute.LiveTv.route
     is TvRootDestination.LibraryType -> when (type) {
         TvLibraryTabType.Movies -> TvMainRoute.Movies.route
         TvLibraryTabType.Series -> TvMainRoute.Series.route
@@ -2212,6 +2251,8 @@ private fun TvProfileDropdown(
     onRequests: () -> Unit,
     showWatchParty: Boolean,
     onWatchParty: () -> Unit,
+    showAdmin: Boolean,
+    onAdmin: () -> Unit,
     onSettings: () -> Unit,
     onSignOut: () -> Unit,
     onDismiss: () -> Unit,
@@ -2261,6 +2302,14 @@ private fun TvProfileDropdown(
                 label = stringResource(CommonR.string.menu_profileMenu_watchParty),
                 icon = Icons.Filled.People,
                 onClick = onWatchParty,
+            )
+        }
+
+        if (showAdmin) {
+            ProfileDropdownRow(
+                label = "Admin",
+                icon = Icons.Filled.AdminPanelSettings,
+                onClick = onAdmin,
             )
         }
 
