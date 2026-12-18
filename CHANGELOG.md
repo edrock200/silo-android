@@ -6,6 +6,26 @@ button, live AI subtitles, and an admin console. Fork builds use the upstream pu
 APKs are on the
 [`apk-builds`](https://github.com/edrock200/silo-android/tree/apk-builds) branch.
 
+## 1.2.0-hevc (build 94) — 2026-12-18
+
+Based on upstream `main` at `974c4b477` (public version 1.2.0, tester build
+`v1.2.0-beta.33`). Fork changes (including Live TV) are carried over. Signed
+with the same key as build 46. The admin spec is unchanged.
+
+### Upstream changes since the previous build
+
+- feat(settings): adopt Theatre Glass settings across Phone, Tablet, and Android TV (#1270)
+- docs: clarify who can submit bug fixes without a new issue (#1276)
+
+### Where the fork's settings went in the new design
+
+- HEVC Level Override: phone Settings → Playback → Decoder (unchanged);
+  TV Settings → Playback → Advanced (next to Force HDR passthrough).
+- Live TV: its own category on the TV settings rail, and a row on the phone
+  (and tablet) settings overview.
+- "Reset playback for this device" now keeps your HEVC Level Override, as it
+  keeps upstream's other hardware settings.
+
 ## 1.2.0-hevc (build 93) — 2026-12-18
 
 Based on upstream `main` at `550368a13` (public version 1.2.0, tester build
