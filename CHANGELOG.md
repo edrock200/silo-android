@@ -6,6 +6,19 @@ button, live AI subtitles, and an admin console. Fork builds use the upstream pu
 APKs are on the
 [`apk-builds`](https://github.com/edrock200/silo-android/tree/apk-builds) branch.
 
+## 1.2.0-hevc (build 96) — 2026-12-19
+
+Based on upstream `main` at `ee5370fbe` (public version 1.2.0, tester build
+`v1.2.0-beta.33`). Fork changes (including Live TV) are carried over. Signed
+with the same key as build 46. The admin spec is unchanged.
+
+### Upstream changes since the previous build
+
+- fix(tv): draw ASS subtitles over the whole video, not the title-safe area (#1012)
+- ci: run the release-variant unit tests on pull requests (#1278)
+- fix(cards): keep watch status and metadata readable on Android (#1288)
+- fix(tv): fit card badges beside the watched check or episode count (#1287)
+
 ## 1.2.0-hevc (build 95) — 2026-12-18
 
 Based on upstream `main` at `e4b8fda25` (public version 1.2.0, tester build
