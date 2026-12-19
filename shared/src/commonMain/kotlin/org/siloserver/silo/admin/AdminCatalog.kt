@@ -212,6 +212,8 @@ class AdminCatalog(val spec: AdminSpec) {
             "issue-settings" to "Issue reporting",
             "metadata" to "Metadata curation",
             "subtitle-jobs" to "AI subtitle jobs",
+            "overlays" to "Custom overlays",
+            "overlay-images" to "Overlay images",
         )
 
         private val ACTIVITY = setOf(
@@ -228,7 +230,7 @@ class AdminCatalog(val spec: AdminSpec) {
             "collections", "collection-groups", "collection-jobs", "sections", "recommendations", "markers",
             "subtitles", "subtitle-providers", "ai", "rating-sources", "trickplay", "files", "filesystem",
             "storage-transitions", "unmatched", "request-routes", "request-routing", "request-integrations",
-            "metadata",
+            "metadata", "overlays", "overlay-images",
             "request-settings",
         )
 
