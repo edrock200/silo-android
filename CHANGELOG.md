@@ -6,6 +6,18 @@ button, live AI subtitles, and an admin console. Fork builds use the upstream pu
 APKs are on the
 [`apk-builds`](https://github.com/edrock200/silo-android/tree/apk-builds) branch.
 
+## 1.2.0-hevc (build 97) — 2026-12-19
+
+Based on upstream `main` at `ee5370fbe` (unchanged since build 96). Fork
+changes (including Live TV) are carried over. Signed with the same key as
+build 46. The admin spec was refreshed from silo-server `7d485828`.
+
+### Admin console (from the new spec)
+
+- Media → Custom overlays: list, create, edit and delete your own poster
+  overlays, and choose which titles get them.
+- Media → Overlay images: list the uploaded overlay images.
+
 ## 1.2.0-hevc (build 96) — 2026-12-19
 
 Based on upstream `main` at `ee5370fbe` (public version 1.2.0, tester build
