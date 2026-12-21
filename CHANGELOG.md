@@ -6,6 +6,32 @@ button, live AI subtitles, and an admin console. Fork builds use the upstream pu
 APKs are on the
 [`apk-builds`](https://github.com/edrock200/silo-android/tree/apk-builds) branch.
 
+## 1.2.0-hevc (build 98) — 2026-12-21
+
+Based on upstream `main` at `f91885807` (public version 1.2.0, tester build
+`v1.2.0-beta.34`). Fork changes (including Live TV) are carried over. Signed
+with the same key as build 46. The admin spec was refreshed from silo-server
+`a12a0d6`.
+
+### Upstream changes since the previous build
+
+- fix(player): fit video around camera cutouts and above the fold (#1306)
+- fix(subtitles): start on the film's subtitles, not a commentary track (#1305)
+- fix(work): stop downloads and Watch Next sync failing on Android 11 and older (#1304)
+- fix(player): pass the server's Content-Type to Media3 so AVI files keep their video (#1303)
+- feat(player): add separate track menus and touch lock on Android phones and tablets (#1297)
+- feat(detail): show missing and upcoming seasons in the season picker (#1207)
+- feat(player): fit the Next Up buttons and say Exit Playback, as on Apple (#1046)
+
+### Admin console (from the new spec)
+
+- Look up catalog items, page through playback problems by day, add custom
+  tags to items, change a collection's items in place, and ignore unmatched
+  items.
+
+The fork's Trailer button stays on movie, series and season pages, also on a
+season the library has no episodes of (where Play is now hidden upstream).
+
 ## 1.2.0-hevc (build 97) — 2026-12-19
 
 Based on upstream `main` at `ee5370fbe` (unchanged since build 96). Fork
