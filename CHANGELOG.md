@@ -6,6 +6,17 @@ button, live AI subtitles, and an admin console. Fork builds use the upstream pu
 APKs are on the
 [`apk-builds`](https://github.com/edrock200/silo-android/tree/apk-builds) branch.
 
+## 1.2.0-hevc (build 101) — 2026-12-22
+
+Based on upstream `main` at `a2de852cc` (public version 1.2.0, tester build
+`v1.2.0-beta.34`). Fork changes (including Live TV) are carried over. Signed
+with the same key as build 46. The admin spec was refreshed from silo-server
+`740b713` (extra details in answers, no new actions).
+
+### Upstream changes since the previous build
+
+- fix(navigation): keep one person's tabs from the next person (#1315)
+
 ## 1.2.0-hevc (build 100) — 2026-12-22
 
 Based on upstream `main` at `d3962e4fc` (public version 1.2.0, tester build
