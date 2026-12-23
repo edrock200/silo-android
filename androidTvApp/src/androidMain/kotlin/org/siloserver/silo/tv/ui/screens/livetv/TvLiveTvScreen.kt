@@ -40,6 +40,7 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -89,6 +90,7 @@ fun TvLiveTvScreen(
     val viewModel: TvLiveTvViewModel = viewModel(key = "iptv-livetv") { TvLiveTvViewModel(repository, recorder) }
     val state by viewModel.state.collectAsState()
     val context = LocalContext.current
+    val resources = LocalResources.current
     val focusManager = LocalFocusManager.current
     val scope = rememberCoroutineScope()
 
@@ -433,7 +435,7 @@ fun TvLiveTvScreen(
                     if (repository.unlockParental(pin)) {
                         unlocking = false
                     } else {
-                        unlockError = context.getString(
+                        unlockError = resources.getString(
                             if (repository.hasParentalPin()) CommonR.string.fork_iptv_tv_pinWrong else CommonR.string.fork_iptv_tv_pinNone,
                         )
                     }
