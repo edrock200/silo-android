@@ -28,6 +28,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -217,13 +218,14 @@ private fun SourceRow(
     onClick: () -> Unit,
 ) {
     val context = LocalContext.current
+    val resources = LocalResources.current
     val lines = buildList {
         add(source.config.displaySubtitle)
         val count = status.playlist.count
         val updated = status.playlist.lastSuccessMs
         when {
-            status.running -> add(context.getString(CommonR.string.fork_iptv_phone_refreshing))
-            updated != null -> add(context.getString(CommonR.string.fork_iptv_phone_channelsUpdated, count, relativeTime(updated)))
+            status.running -> add(resources.getString(CommonR.string.fork_iptv_phone_refreshing))
+            updated != null -> add(resources.getString(CommonR.string.fork_iptv_phone_channelsUpdated, count, relativeTime(updated)))
         }
     }
     val error = if (status.running) null else iptvSyncErrorText(context, status.playlist.error)
