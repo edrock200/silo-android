@@ -6,6 +6,21 @@ button, live AI subtitles, and an admin console. Fork builds use the upstream pu
 APKs are on the
 [`apk-builds`](https://github.com/edrock200/silo-android/tree/apk-builds) branch.
 
+## 1.2.0-hevc (build 104) — 2026-12-23
+
+Based on upstream `main` at `feff64390` (public version 1.2.0, tester build
+`v1.2.0-beta.34`). Fork changes (including Live TV) are carried over. Signed
+with the same key as build 46. The admin spec was refreshed from silo-server
+`9465c88` (wording only).
+
+### Upstream changes since the previous build
+
+- build: move Android to Compose 1.13, Kotlin 2.5 and Android plugin 9.5 (#1495)
+- fix(player): stop showing the old subtitle while the chosen one loads (#1554)
+- fix(player): skip at once instead of 200 ms after the press (#1555)
+- perf(playback): start MKV films without waiting for their seek index (#1518)
+- perf(playback): start MP4 films without reading their whole index (#1521)
+
 ## 1.2.0-hevc (build 103) — 2026-12-23
 
 Based on upstream `main` at `8e22ef128` (public version 1.2.0, tester build
