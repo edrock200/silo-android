@@ -212,7 +212,7 @@ it by taking upstream's side and re-adding the fork's lines (find them with
    Never commit the keystore or print the variables.
 
    ```sh
-   export ANDROID_HOME=/home/user/android-sdk   # install platforms;android-36 + build-tools;36.0.0 if missing
+   export ANDROID_HOME=/home/user/android-sdk   # install "platforms;android-37.1", "build-tools;37.0.0" and "build-tools;36.0.0" if missing
    for t in androidTvApp androidApp; do
      ./gradlew -I <scratchpad>/mirror.gradle :$t:assembleRelease \
        -PsiloVersionName=<version>-hevc -PsiloBuildNumber=<build> -PsiloVersionCode=<version_code> \
@@ -250,6 +250,12 @@ it by taking upstream's side and re-adding the fork's lines (find them with
      Android runtime jar is not cached, and Robolectric downloads it from
      Maven Central at test time, which fails with "Failed to fetch maven
      artifact org.robolectric:android-all-instrumented" unless it is mirrored.
+   - Since build 104 upstream compiles against Android 37.1 (Android plugin 9.5,
+     plain Android modules: tasks are `compileDebugKotlin`, no `…KotlinAndroid`).
+     `build-tools;36.0.0` is still what the verify commands below use.
+   - `:androidApp:lintDebug :androidTvApp:lintDebug` must report no errors
+     outside the baselines. In composables read strings with `stringResource`,
+     or `LocalResources.current` inside callbacks, never `LocalContext`.
    - Each app takes about 15 minutes. Run it in the background with a long
      timeout.
    - Never use `pkill -f <pattern>` in the same command as the build: it
