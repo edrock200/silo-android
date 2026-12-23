@@ -34,6 +34,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -589,11 +590,12 @@ internal fun IptvSourceSettingsScreen(sourceId: String, onBack: () -> Unit, onNa
 @Composable
 private fun StatusRow(label: String, record: IptvSyncRecord, countRes: Int) {
     val context = LocalContext.current
+    val resources = LocalResources.current
     val lines = buildList {
         record.lastSuccessMs?.let {
-            add(context.getString(CommonR.string.fork_iptv_phone_lastSuccess, relativeTime(it)) + " · " + context.getString(countRes, record.count))
+            add(resources.getString(CommonR.string.fork_iptv_phone_lastSuccess, relativeTime(it)) + " · " + resources.getString(countRes, record.count))
         }
-        if (record.lastSuccessMs == null && record.lastAttemptMs == null) add(context.getString(CommonR.string.fork_iptv_phone_neverRead))
+        if (record.lastSuccessMs == null && record.lastAttemptMs == null) add(resources.getString(CommonR.string.fork_iptv_phone_neverRead))
         iptvSyncErrorText(context, record.error)?.let { add(it) }
     }
     SettingsRow(
