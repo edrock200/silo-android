@@ -15,6 +15,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
@@ -49,6 +50,7 @@ import org.siloserver.silo.tv.ui.screens.settings.TvSettingsConfirmDialog
 fun TvIptvAddSourceScreen(onClose: () -> Unit) {
     val repository: IptvRepository = koinInject()
     val context = LocalContext.current
+    val resources = LocalResources.current
     val scope = rememberCoroutineScope()
     var config by remember { mutableStateOf(IptvSourceConfig(type = IptvSourceType.M3U_URL, name = "")) }
     var reveal by remember { mutableStateOf(false) }
@@ -76,7 +78,7 @@ fun TvIptvAddSourceScreen(onClose: () -> Unit) {
         } else {
             saving = false
             error = iptvErrorText(context, IptvError.fromMessage(done.playlist.error ?: done.message))
-                ?: context.getString(CommonR.string.fork_iptv_tv_errorUnknown)
+                ?: resources.getString(CommonR.string.fork_iptv_tv_errorUnknown)
         }
     }
 
@@ -145,8 +147,8 @@ fun TvIptvAddSourceScreen(onClose: () -> Unit) {
                 if (saving) {
                     CircularProgressIndicator(color = Color.White)
                     SettingsFooterText(
-                        if ((status?.count ?: 0) > 0) context.getString(CommonR.string.fork_iptv_tv_readingCount, status!!.count)
-                        else context.getString(CommonR.string.fork_iptv_tv_reading),
+                        if ((status?.count ?: 0) > 0) resources.getString(CommonR.string.fork_iptv_tv_readingCount, status!!.count)
+                        else resources.getString(CommonR.string.fork_iptv_tv_reading),
                     )
                 }
                 error?.let { SettingsFooterText(it) }
