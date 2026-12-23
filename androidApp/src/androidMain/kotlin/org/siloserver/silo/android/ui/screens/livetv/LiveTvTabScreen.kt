@@ -42,6 +42,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -82,6 +83,7 @@ fun LiveTvTabScreen(
     val tab by viewModel.tab.collectAsState()
     val filterKey by viewModel.filterKey.collectAsState()
     val context = LocalContext.current
+    val resources = LocalResources.current
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     var sheet by remember { mutableStateOf<ProgrammeTarget?>(null) }
@@ -91,7 +93,7 @@ fun LiveTvTabScreen(
 
     LaunchedEffect(viewModel) {
         viewModel.messages.collect { m ->
-            snackbar.showSnackbar(context.getString(m.res, *m.args.toTypedArray()))
+            snackbar.showSnackbar(resources.getString(m.res, *m.args.toTypedArray()))
         }
     }
     LaunchedEffect(state.refreshing) { if (state.refreshing) viewModel.watchRefreshing() }
@@ -274,7 +276,7 @@ fun LiveTvTabScreen(
                     if (viewModel.unlock(pin)) {
                         pinDialog = false
                     } else {
-                        snackbar.showSnackbar(context.getString(CommonR.string.fork_iptv_phone_wrongPin))
+                        snackbar.showSnackbar(resources.getString(CommonR.string.fork_iptv_phone_wrongPin))
                     }
                 }
             },
