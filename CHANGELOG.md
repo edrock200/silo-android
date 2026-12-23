@@ -6,6 +6,45 @@ button, live AI subtitles, and an admin console. Fork builds use the upstream pu
 APKs are on the
 [`apk-builds`](https://github.com/edrock200/silo-android/tree/apk-builds) branch.
 
+## 1.2.0-hevc (build 102) — 2026-12-23
+
+Based on upstream `main` at `da3087f5c` (public version 1.2.0, tester build
+`v1.2.0-beta.34`). Fork changes (including Live TV) are carried over. Signed
+with the same key as build 46. The admin spec was refreshed from silo-server
+`fe34b1c`.
+
+### Upstream changes since the previous build
+
+- fix(tv): play a film on after a quick trip to Home (#1323)
+- fix(player): fill the Picture in Picture window on phones with a camera cutout (#1316)
+- fix(player): stop the Next Up countdown when Auto-play is turned off (#1325)
+- fix(tv): name the show and draw progress on launcher Continue Watching cards (#1317)
+- fix(tv): open each tab on its own page after a For You menu pick (#1318)
+- fix(tv): move Down from the password field to Sign in (#1334)
+- fix(tv): let Back close dialogs on Android 15 and older (#1341)
+- fix(tv): resume an audiobook from the newest place, not the page's (#1321)
+- fix(audiobooks): offer Resume on a second listen of a finished book (#1327)
+- fix(audiobooks): keep Next Chapter from jumping back in the last chapter (#1336)
+- fix(detail): write out dates and list director and writers in phone Details (#1339)
+- fix(audio): keep Atmos and commentary names in audio track lists (#1340)
+- fix(detail): mark the shown episode, not the whole series, from the Watched button (#1322)
+- fix(detail): show the series description on the phone series page (#1330)
+- fix(pairing): approve a TV as another account without switching the phone to it (#1328)
+- fix(phone): show whole posters instead of cropping their sides (#1344)
+- fix(push): bring notifications back after the Android app is reinstalled (#1349)
+- fix(player): start films with many subtitle tracks on slow TV boxes (#1373)
+- fix(player): start remote films on the connections opened for them (#1375)
+- fix(playback): stop Direct crashing 32-bit devices on Android 8 to 10 (#1401)
+- fix(detail): move the phone series page to the next episode after playback (#1342)
+- fix(tv): move focus to the nearest scheduled day in Calendar (#1411)
+- chore(i18n): sync the translation catalog to 2026.12.22 (#1399)
+- fix(detail): stop saying "No trailers found" on titles that have trailers (#1408)
+
+### Admin console (from the new spec)
+
+- Devices: a new list of accounts and their devices, with an optional
+  summary that counts every device.
+
 ## 1.2.0-hevc (build 101) — 2026-12-22
 
 Based on upstream `main` at `a2de852cc` (public version 1.2.0, tester build
