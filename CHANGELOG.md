@@ -6,6 +6,27 @@ button, live AI subtitles, and an admin console. Fork builds use the upstream pu
 APKs are on the
 [`apk-builds`](https://github.com/edrock200/silo-android/tree/apk-builds) branch.
 
+## 1.2.0-hevc (build 107) — 2026-12-24
+
+Based on upstream `main` at `42fbe2071` (public version 1.2.0, tester build
+`v1.2.0-beta.34`). Fork changes (including Live TV) are carried over. Signed
+with the same key as build 46. The admin spec was refreshed from silo-server
+`1e6f0ef4` (wording only).
+
+### Upstream changes since the previous build
+
+- fix(tv): add a movie or series to a collection from the More menu (#1386)
+- fix(detail): say which subtitle Auto plays and let a single track be picked (#1417)
+- fix(ui): keep rows still when a card's long-press menu opens (#1574)
+- fix(player): keep a skip made while the stream is being replaced (#1582)
+- fix(player): go back to the playing version when another can't start (#1576)
+- fix(diagnostics): stop uploads blocking sign-out and profile switches (#1580)
+- fix(tv): keep one profile's version and track picks from the next (#1579)
+- fix(cards): load the new profile's badges and poster size after Add Server (#1581)
+- fix(cards): show a title played after it was marked unwatched as watched (#1578)
+- fix(cast): play under the phone's account when profile IDs match (#1577)
+- fix(auth): stop sign-out hanging when something else checks the login (#1575)
+
 ## 1.2.0-hevc (build 106) — 2026-12-24
 
 Based on upstream `main` at `0747f0a28` (public version 1.2.0, tester build
