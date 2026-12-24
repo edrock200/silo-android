@@ -24,7 +24,6 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -54,6 +53,9 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavHostController
 import kotlinx.coroutines.launch
 import org.koin.compose.koinInject
+import org.siloserver.silo.android.ui.components.TabHeaderRowHeight
+import org.siloserver.silo.android.ui.components.TopBarEdgeMargin
+import org.siloserver.silo.android.ui.components.TopBarIconButton
 import org.siloserver.silo.android.ui.navigation.LocalBottomChromeInset
 import org.siloserver.silo.android.ui.theme.SiloOnSurface
 import org.siloserver.silo.common.R as CommonR
@@ -67,12 +69,13 @@ import org.siloserver.silo.common.iptv.record.IptvSeriesRules
 /**
  * The phone's Live TV tab (shown while the profile has IPTV channels): Guide,
  * Channels, Favorites, Recordings, Movies, Series. Paints its own header like
- * Calendar; [headerActions] are the shared search/profile actions.
+ * Calendar; [headerActions] are the shared search/profile actions, with the
+ * page's own action (multiview) in the same pill.
  */
 @Composable
 fun LiveTvTabScreen(
     navController: NavHostController,
-    headerActions: @Composable () -> Unit,
+    headerActions: @Composable (pageAction: (@Composable () -> Unit)?) -> Unit,
 ) {
     val repository: IptvRepository = koinInject()
     val recorder: IptvRecorder = koinInject()
@@ -115,22 +118,22 @@ fun LiveTvTabScreen(
         Column(modifier = Modifier.fillMaxSize().statusBarsPadding()) {
             // Header: title, multiview, shared actions.
             Row(
-                modifier = Modifier.fillMaxWidth().height(48.dp).padding(start = 16.dp, end = 8.dp),
+                modifier = Modifier.fillMaxWidth().height(TabHeaderRowHeight).padding(horizontal = TopBarEdgeMargin),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
                     stringResource(CommonR.string.fork_iptv_phone_tabLabel),
-                    fontSize = 20.sp,
+                    fontSize = 18.sp,
                     fontWeight = FontWeight.Bold,
                     color = SiloOnSurface,
                     modifier = Modifier.weight(1f),
                 )
-                if (state.channels.isNotEmpty()) {
-                    IconButton(onClick = { navController.navigate(IptvRoutes.multiview()) }) {
-                        Icon(Icons.Outlined.GridView, stringResource(CommonR.string.fork_iptv_player_multiview), tint = SiloOnSurface)
+                val multiview: @Composable () -> Unit = {
+                    TopBarIconButton(onClick = { navController.navigate(IptvRoutes.multiview()) }) {
+                        Icon(Icons.Outlined.GridView, stringResource(CommonR.string.fork_iptv_player_multiview))
                     }
                 }
-                headerActions()
+                headerActions(multiview.takeIf { state.channels.isNotEmpty() })
             }
             // Sub-tabs.
             val tabs = buildList {
