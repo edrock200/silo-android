@@ -707,8 +707,10 @@ fun MainScreen(
                     // fork: IPTV. Paints its own header, like Calendar.
                     Tab.LiveTv -> org.siloserver.silo.android.ui.screens.livetv.LiveTvTabScreen(
                         navController = navController,
-                        headerActions = {
+                        headerActions = { pageAction ->
                             TabTopBarActions(
+                                glass = null, // nothing scrolls under this header
+                                pageAction = pageAction,
                                 activeProfile = headerState.activeProfile,
                                 remoteControl = remoteControl,
                                 onSearchClick = { navController.navigate(Route.Search().route) },
