@@ -6,6 +6,32 @@ button, live AI subtitles, and an admin console. Fork builds use the upstream pu
 APKs are on the
 [`apk-builds`](https://github.com/edrock200/silo-android/tree/apk-builds) branch.
 
+## 1.2.0-hevc (build 105) — 2026-12-24
+
+Based on upstream `main` at `569c4123c` (public version 1.2.0, tester build
+`v1.2.0-beta.34`). Fork changes (including Live TV) are carried over. Signed
+with the same key as build 46. The admin spec was refreshed from silo-server
+`2ffd89e5`.
+
+### Upstream changes since the previous build
+
+- feat(navigation): give the phone tab bar the iOS Liquid Glass look (#1496)
+- build: update Android networking, image and other runtime libraries (#1497)
+- feat(ui): give phone headers, menus and title pages the iOS glass look (#1556)
+- feat(player): match the iOS and tvOS players' look on phone and TV (#1557)
+- fix(player): hide subtitles while loading and stop oversized portrait text (#1561)
+- fix(tv): give the player's menus a round shadow, not square corners (#1560)
+- fix(tv): hide the typed PIN on the profile form (#1361)
+- fix(tv): show the focused episode's own ratings in the series hero (#1363)
+- feat(remote): move playback and keep controls in sync across Android screens (#1308)
+
+### Fork
+
+- Live TV uses upstream's new phone tab bar and header style; its multiview
+  button moved into the shared header pill.
+- Admin console: collections can hide watched titles, and playback history
+  can be filtered by how the media was delivered.
+
 ## 1.2.0-hevc (build 104) — 2026-12-23
 
 Based on upstream `main` at `feff64390` (public version 1.2.0, tester build
