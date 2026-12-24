@@ -77,12 +77,6 @@ object LanguageNames {
             ?: base.takeIf(catalog::contains)
     }
 
-    /** Fork: whether [code] names a language this table knows (not blank, "und" or unknown). */
-    fun isKnown(code: String?): Boolean {
-        val lower = code?.trim()?.lowercase().orEmpty()
-        return lower in twoLetter || lower in threeLetter
-    }
-
     /**
      * The name of any language tag or 2- or 3-letter code a track or search
      * result carries. A code without a name shows in capitals. Null when the
