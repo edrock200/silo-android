@@ -737,8 +737,6 @@ fun MainScreen(
                                 onRequestsClick = requestsMenuAction,
                                 onWatchPartyClick = watchPartyMenuAction,
                                 onSettingsClick = { navController.navigate(Route.Settings.route) },
-                                onSwitchProfileClick = ::switchProfileFromMenu,
-                                onChangeAccountClick = ::changeAccountFromMenu,
                                 onSignOutClick = ::signOutFromProfileMenu,
                             )
                         },
