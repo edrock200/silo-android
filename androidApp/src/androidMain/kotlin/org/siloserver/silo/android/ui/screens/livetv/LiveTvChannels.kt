@@ -44,6 +44,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.flow.distinctUntilChanged
 import org.siloserver.silo.android.ui.theme.SiloOnSurface
+import org.siloserver.silo.android.ui.navigation.OnTabReselected
 import org.siloserver.silo.common.R as CommonR
 import org.siloserver.silo.common.iptv.IptvNowNext
 import org.siloserver.silo.common.iptv.IptvShownChannel
@@ -69,6 +70,7 @@ internal fun LiveTvChannelList(
     reorder: Boolean = false,
 ) {
     val listState = rememberLazyListState()
+    OnTabReselected { listState.animateScrollToItem(0) }
     val current by rememberUpdatedState(channels)
     LaunchedEffect(listState) {
         snapshotFlow {
