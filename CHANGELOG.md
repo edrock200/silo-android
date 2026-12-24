@@ -6,6 +6,107 @@ button, live AI subtitles, and an admin console. Fork builds use the upstream pu
 APKs are on the
 [`apk-builds`](https://github.com/edrock200/silo-android/tree/apk-builds) branch.
 
+## 1.2.0-hevc (build 106) — 2026-12-24
+
+Based on upstream `main` at `0747f0a28` (public version 1.2.0, tester build
+`v1.2.0-beta.34`). Fork changes (including Live TV) are carried over. Signed
+with the same key as build 46. The admin spec was refreshed from silo-server
+`74c52497`.
+
+### Fork
+
+- Live TV on phone: tapping the Live TV tab again scrolls its list or guide
+  to the top, like upstream's other tabs.
+- Live AI subtitles treat Bokmål, Nynorsk and Norwegian as one language, so
+  Norwegian audio is transcribed instead of translated.
+- Admin console: new entry for the metadata languages profiles use.
+
+### Upstream changes since the previous build
+
+- feat(remote): play a title on another phone or tablet that has Silo open (#1558)
+- fix(phone): show the remote play prompt on glass (#1568)
+- fix(profiles): hide the PIN while it is typed on the phone (#1378)
+- fix(auth): say why sign-in is back when the session ends (#1343)
+- fix(tv): leave the player with one Back while a title first loads (#1390)
+- fix(profiles): keep a profile's limits when Child Profile is switched on and off (#1387)
+- fix(home): give a featured row its title link and Explore all (#1447)
+- fix(settings): explain the chosen Profile Selection option on phones and tablets (#1467)
+- fix(tv): start Delete profile on Cancel and say what is lost (#1468)
+- fix(audiobooks): keep a paused book paused when another part loads (#1346)
+- fix(tv): keep the timeline's chapter marks when one chapter is short (#1392)
+- fix(collections): show every title in a collection opened from a library (#1362)
+- fix(audiobooks): add an audio output button to the player (#1485)
+- fix(tv): fill the Watch Party picker with Home's rows (#1462)
+- fix(remote): show the remote bar on glass on detail pages (#1570)
+- fix(player): keep phone controls up for five seconds and after a menu closes (#1436)
+- fix(player): open Silo from the playback notification  (#1476)
+- fix(player): transcribe without translating when the audio is already in that language (#1420)
+- fix(libraries): reopen the library you used last (#1412)
+- fix(notifications): show the Silo mark in the status bar (#1464)
+- fix(tv): let Right return to a scrolled settings pane (#1348)
+- feat(settings): offer regional languages and prefer the exact variant (#1432)
+- fix(subtitles): offer regional languages in subtitle search and AI subtitles (#1431)
+- fix(home): keep new cards at the front of a row in view (#1414)
+- fix(cards): say when a watched change or a removal from Home fails (#1444)
+- feat(tv): add watched, Favorites and Watchlist actions to For You cards (#1355)
+- fix(detail): ask to resume or start over from an episode card's Play (#1352)
+- fix(detail): refresh the phone detail page after the player's last write lands (#1404)
+- fix(detail): label Dolby Vision versions DV on the phone (#1329)
+- fix(downloads): download the season on screen from a series page (#1367)
+- fix(cards): name the show on episode cards in grids and search (#1354)
+- fix(people): hide filters a person has no titles for on phones (#1385)
+- fix(people): let a long biography be read in full on phones (#1405)
+- fix(tv): show the episode length and time left in the Home hero (#1353)
+- fix(tv): show the synopsis, series, year and audio language in the Info panel (#1395)
+- fix(player): keep the saved subtitle style when system captions are on (#1433)
+- fix(player): say why nothing plays next on the phone's Next Up screen (#1438)
+- fix(tv): return to the episode when Back closes Up Next (#1389)
+- feat(tv): start the focused card with the remote's Play button (#1442)
+- fix(tv): remember the Calendar filter after a restart (#1416)
+- fix(tv): let Back leave Manage Profiles instead of closing Silo (#1532)
+- fix(tv): open the audiobook chapter list on the current chapter (#1345)
+- fix(audiobooks): start a finished book from the beginning (#1347)
+- fix(audiobooks): show the playing book's live state on its page (#1337)
+- fix(audiobooks): show the book while it loads and a retry page when it fails  (#1486)
+- fix(profiles): save the subtitle choice shown on New Profile (#1379)
+- fix(settings): let one playback setting go back to the profile's value on phones and tablets (#1480)
+- fix(notifications): name the title and decision when a request is approved or declined (#1333)
+- fix(home): offer New Releases First and Hide Watched Items on Home (#1426)
+- fix(artwork): load artwork that failed once the server is back (#1498)
+- fix(detail): say when seasons or episodes fail to load and offer Retry (#1402)
+- fix(player): keep 2x speed when the thumb slips during a hold (#1437)
+- fix(audiobooks): adjust time left for speed and show the chapter's time left (#1484)
+- fix(home): let phones reset Home and library rows to the server default (#1460)
+- fix(tv): make Left leave a settings row instead of changing it (#1350)
+- fix(subtitles): mark SDH tracks from the server's hearing-impaired flag (#1331)
+- fix(tv): show long and bracketed subtitle titles (#1421)
+- fix(playback): start a new session when recovery finds the old one gone (#1466)
+- fix(tv): offer Change account and Sign out when profiles can't load (#1533)
+- fix(libraries): refresh a library's pages when you come back to them (#1358)
+- fix(detail): list subtitles by language on phone title pages (#1326)
+- fix(detail): start a Watch Party from an episode's long-press menu (#1443)
+- fix(phone): customize rows from Home and library pages (#1506)
+- fix(navigation): scroll to the top when the current tab is tapped (#1413)
+- fix(calendar): open the tapped episode instead of the show (#1429)
+- fix(cards): mark downloaded titles on phone cards (#1530)
+- fix(audiobooks): send streamed listening to the server and resume from the newest place (#1360)
+- fix(player): let viewers stream a title they have downloaded (#1409)
+- feat(detail): add Media Info to phone title pages (#1473)
+- fix(player): stop remembering an automatic subtitle as the viewer's pick (#1423)
+- fix(player): make Play work on the first press after an outside pause (#1320)
+- fix(player): say when an administrator pauses, resumes or messages playback (#1459)
+- fix(player): start the subtitle picked on a phone title page (#1492)
+- fix(player): say how and why a title is delivered in playback stats (#1520)
+- fix(detail): show description translations that take longer than 45 seconds (#1457)
+- fix(tv): keep a moved Home row in view and focused (#1567)
+- feat(phone): switch profiles and accounts in a sheet over the app (#1569)
+- fix(detail): slide the page away with the back gesture (#1573)
+- fix(downloads): say why a download failed and offer Retry (#1366)
+- fix(libraries): show a library's collections under their group headings (#1449)
+- fix(player): offer Retry and Go Back when playback fails (#1424)
+- fix(downloads): say when a download waits for Wi-Fi or a connection (#1332)
+- feat(phone): add watched, Favorites and Watchlist actions to For You and library cards (#1479)
+
 ## 1.2.0-hevc (build 105) — 2026-12-24
 
 Based on upstream `main` at `569c4123c` (public version 1.2.0, tester build
