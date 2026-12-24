@@ -1,6 +1,5 @@
 package org.siloserver.silo.common.player
 
-import org.siloserver.silo.common.ui.LanguageNames
 import org.siloserver.silo.model.subtitles.SubtitleAiJobKind
 import org.siloserver.silo.playback.isSameLanguage
 
@@ -51,8 +50,8 @@ private fun primaryLanguageSubtag(code: String?): String =
     code?.trim()?.lowercase()?.substringBefore('-')?.substringBefore('_').orEmpty()
 
 /**
- * Fork: whether [code] is a real language tag, whether or not [LanguageNames]
- * lists it. Blank, "und"/"unk"/"mis"/"zxx"/"mul" and anything that is not a
+ * Fork: whether [code] is a real language tag, whether or not the language
+ * picker lists it. Blank, "und"/"unk"/"mis"/"zxx"/"mul" and anything that is not a
  * 2-3 letter ISO 639 code (after dropping a region or script subtag) is not.
  */
 fun hasUsableLanguageTag(code: String?): Boolean {
@@ -61,17 +60,10 @@ fun hasUsableLanguageTag(code: String?): Boolean {
 }
 
 /**
- * Compares normalized codes, so "eng" audio matches an "en" target and
- * "pt-BR" audio matches a "pt" target.
+ * Whether two tags name one language: "eng" audio matches an "en" target and
+ * "pt-BR" audio a "pt" one. Upstream's [isSameLanguage] also counts Bokmål and
+ * Nynorsk as Norwegian.
  */
-fun isSameAiLanguage(source: String?, target: String): Boolean {
-    if (!hasUsableLanguageTag(source)) return false
-    val code = primaryLanguageSubtag(source)
-    val targetCode = primaryLanguageSubtag(target)
-    if (code == targetCode) return true
-    // Upstream's rule: Bokmål and Nynorsk count as Norwegian.
-    if (isSameLanguage(source, target)) return true
-    // searchCode maps unlisted codes to "en", so only compare listed ones.
-    if (!LanguageNames.isKnown(code) || !LanguageNames.isKnown(targetCode)) return false
-    return LanguageNames.searchCode(code) == LanguageNames.searchCode(targetCode)
-}
+fun isSameAiLanguage(source: String?, target: String): Boolean =
+    hasUsableLanguageTag(source) &&
+        (primaryLanguageSubtag(source) == primaryLanguageSubtag(target) || isSameLanguage(source, target))
