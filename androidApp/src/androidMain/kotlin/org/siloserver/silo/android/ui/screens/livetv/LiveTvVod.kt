@@ -64,6 +64,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import org.siloserver.silo.android.ui.theme.SiloOnSurface
 import org.siloserver.silo.android.ui.theme.SiloSurfaceContainerHigh
+import org.siloserver.silo.android.ui.navigation.OnTabReselected
 import org.siloserver.silo.common.R as CommonR
 import org.siloserver.silo.common.iptv.IptvGroup
 import org.siloserver.silo.common.iptv.IptvGroupKind
@@ -142,6 +143,7 @@ internal fun LiveTvVod(
     LaunchedEffect(rows) { loadMore() }
 
     val gridState = rememberLazyGridState()
+    OnTabReselected { gridState.animateScrollToItem(0) }
     val nearEnd by remember(rows) {
         derivedStateOf {
             val last = gridState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0
