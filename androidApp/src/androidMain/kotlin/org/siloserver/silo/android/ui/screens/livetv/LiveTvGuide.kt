@@ -73,6 +73,7 @@ import kotlinx.coroutines.launch
 import org.siloserver.silo.android.ui.theme.SiloOnSurface
 import org.siloserver.silo.android.ui.theme.SiloSurfaceContainer
 import org.siloserver.silo.android.ui.theme.SiloSurfaceContainerHigh
+import org.siloserver.silo.android.ui.navigation.OnTabReselected
 import org.siloserver.silo.common.R as CommonR
 import org.siloserver.silo.common.iptv.IptvProgramme
 import org.siloserver.silo.common.iptv.IptvShownChannel
@@ -127,6 +128,7 @@ internal fun LiveTvGuide(
     val totalWidth = DpPerMinute * ((windowEnd - windowStart) / 60f)
     val hState = rememberScrollState()
     val listState = rememberLazyListState()
+    OnTabReselected { listState.animateScrollToItem(0) }
     val scope = rememberCoroutineScope()
 
     // Show "now" on today; the morning on another day.
