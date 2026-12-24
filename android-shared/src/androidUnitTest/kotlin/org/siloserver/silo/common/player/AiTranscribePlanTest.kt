@@ -26,6 +26,9 @@ class AiTranscribePlanTest {
     fun regionTagsMatchTheirBaseLanguage() {
         assertEquals(AiTranscribePlan("transcribe", "pt-BR", ""), plan("pt-BR", "pt"))
         assertEquals(AiTranscribePlan("transcribe", "en-US", ""), plan("en-US", "en"))
+        assertEquals(AiTranscribePlan("transcribe", "por", ""), plan("por", "pt-BR"))
+        // Bokmål and Nynorsk are Norwegian.
+        assertEquals(AiTranscribePlan("transcribe", "nob", ""), plan("nob", "no"))
     }
 
     @Test
