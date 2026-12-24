@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Delete
@@ -32,6 +33,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import org.siloserver.silo.android.ui.components.SiloConfirmDialog
 import org.siloserver.silo.android.ui.theme.SiloOnSurface
+import org.siloserver.silo.android.ui.navigation.OnTabReselected
 import org.siloserver.silo.common.R as CommonR
 import org.siloserver.silo.common.iptv.IptvProgramme
 import org.siloserver.silo.common.iptv.IptvRecording
@@ -62,7 +64,9 @@ internal fun LiveTvRecordings(
         LiveTvEmptyText(stringResource(CommonR.string.fork_iptv_phone_noRecordings))
         return
     }
-    LazyColumn(modifier = Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = bottomPadding)) {
+    val listState = rememberLazyListState()
+    OnTabReselected { listState.animateScrollToItem(0) }
+    LazyColumn(state = listState, modifier = Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = bottomPadding)) {
         if (scheduled.isNotEmpty()) {
             item(key = "h-scheduled") { SectionTitle(stringResource(CommonR.string.fork_iptv_phone_recScheduled)) }
             items(scheduled, key = { "s" + it.id }) { r ->
