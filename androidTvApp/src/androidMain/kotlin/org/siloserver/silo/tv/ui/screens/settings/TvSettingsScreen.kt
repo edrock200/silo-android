@@ -1441,6 +1441,7 @@ private val TvSettingsCategory.unsavedPage: SettingsPage?
         TvSettingsCategory.Playback -> SettingsPage.Playback
         TvSettingsCategory.Subtitles -> SettingsPage.Subtitles
         TvSettingsCategory.AccountServer, TvSettingsCategory.SupportAbout -> null
+        TvSettingsCategory.LiveTv -> null // Fork: kept on this device, never waiting for the server
     }
 
 @Composable
