@@ -6,6 +6,68 @@ button, live AI subtitles, and an admin console. Fork builds use the upstream pu
 APKs are on the
 [`apk-builds`](https://github.com/edrock200/silo-android/tree/apk-builds) branch.
 
+## 1.2.0-hevc (build 108) — 2026-12-25
+
+Based on upstream `main` at `4894afc90` (public version 1.2.0, tester build
+`v1.2.0-beta.34`). Fork changes (including Live TV) are carried over. Signed
+with the same key as build 46. The admin spec was refreshed from silo-server
+`238544dc` (wording only).
+
+### Fork
+
+- A card removed from a Continue Watching or Next Up "Explore all" page stays
+  gone when the page is pulled down to refresh at the same moment.
+
+### Upstream changes since the previous build
+
+- fix(calendar): refresh when you come back to Calendar (#1428)
+- fix(i18n): translate rows named after a gallery preset (#1584)
+- fix(player): finish episodes properly when Next episode is Off (#1583)
+- fix(metadata): keep locks another admin sets while you save (#1564)
+- fix(tv): return to the opened title in a library collection (#1418)
+- fix(player): return to the title page when a local trailer ends (#1586)
+- fix(push): retry a failed notification lookup within its time limit (#1491)
+- fix(player): draw italics, bold and authored colours in text subtitles (#1396)
+- fix(setup): let people cancel a connection attempt (#1370)
+- fix(tv): mark and focus the last used profile on Who's watching? (#1534)
+- fix(audiobooks): offer skip back and skip forward on the lock screen (#1465)
+- fix(profiles): close the last profile when the app moves to another account or server (#1531)
+- fix(profiles): ask for the profile again after Silo was ended in the background (#1364)
+- fix(pairing): always ask a refused account to sign in again (#1357)
+- fix(auth): mark sign-in fields for password managers (#1369)
+- fix(setup): save the HTTPS address when an http:// server redirects (#1376)
+- fix(profiles): choose a photo as a profile picture on the phone (#1415)
+- fix(tv): return to the opened card in Watchlist and Favorites (#1356)
+- fix(downloads): offer Skip Intro, Recap and Credits in downloaded episodes (#1508)
+- fix(tv): keep a library's Sort, Filter and Shuffle row below the top menu (#1440)
+- fix(tv): show an error and Retry when seasons or episodes fail to load (#1524)
+- fix(tv): return to the episode row after playback started from it (#1523)
+- fix(requests): ask for a tap before a swipe cancels a request (#1478)
+- fix(settings): fit two-pane Settings to small and large tablets (#1481)
+- fix(profiles): offer the age-based rating limits and name what each allows (#1388)
+- fix(detail): wait for the episode when Play is tapped during a season load (#1403)
+- fix(player): list the preferred subtitle language first in both players (#1422)
+- feat(libraries): pull down to refresh library pages and Explore all (#1454)
+- fix(cards): show the years a series ran (#1441)
+- fix(settings): keep settings changes that could not be saved and say so (#1501)
+- fix(tv): say when a Watch Party title isn't available to this profile (#1419)
+- fix(tv): let the remote scrub the audiobook timeline  (#1487)
+- fix(player): draw separate ASS subtitles in the fonts attached to the video (#1434)
+- fix(detail): offer Translate for episode descriptions too (#1458)
+- fix(tv): show why a speed test was refused right away (#1383)
+- fix(search): filter phone results by Movies and Series (#1469)
+- fix(tv): say what happened when Up Next has nothing to play (#1394)
+- fix(tv): refresh the launcher's Continue Watching row when playback ends (#1324)
+- fix(phone): size cards for tablets and open foldables (#1499)
+- feat(collections): pin a collection to Home or a library page, and share it (#1471)
+- fix(audiobooks): keep Play on screen in landscape and use the room on tablets (#1541)
+- fix(downloads): ask before deleting from the Downloads page (#1451)
+- fix(downloads): stop offering Download to profiles that cannot use it (#1398)
+- fix(downloads): apply the Wi-Fi only setting to downloads already waiting (#1381)
+- fix(player): stop playback when the Picture in Picture window is closed (#1546)
+- fix(tv): keep settings labels readable beside their values (#1397)
+- fix(downloads): keep Wi-Fi only downloads off leftover mobile connections (#1536)
+
 ## 1.2.0-hevc (build 107) — 2026-12-24
 
 Based on upstream `main` at `42fbe2071` (public version 1.2.0, tester build
