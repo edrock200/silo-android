@@ -6,6 +6,68 @@ button, live AI subtitles, and an admin console. Fork builds use the upstream pu
 APKs are on the
 [`apk-builds`](https://github.com/edrock200/silo-android/tree/apk-builds) branch.
 
+## 1.2.0-hevc (build 109) — 2026-12-25
+
+Based on upstream `main` at `ba1894e00` (public version 1.2.0, tester build
+`v1.2.0-beta.34`). Fork changes (including Live TV) are carried over. Signed
+with the same key as build 46. The admin spec was refreshed from silo-server
+`893e2b9f`.
+
+### Fork
+
+- AI subtitles shown while they're being made now use upstream's own version
+  (#1435); the fork's was removed. Playback pauses for up to 30 seconds until
+  the first lines arrive. The fork's other AI subtitle fixes stay.
+- Starting Live TV on the phone closes a Silo video still playing in its small
+  window, so the two never play together.
+- Admin console: libraries have the new Watch Companion switch (dialogue
+  recaps), and AI usage lists recaps.
+
+### Upstream changes since the previous build
+
+- fix(profiles): close the open profile when Switch Profile opens on phone (#1319)
+- feat(auth): request a password reset link from sign-in (#1377)
+- fix(accounts): keep the open account while adding another (#1372)
+- fix(accounts): return to the open account when leaving a new server's sign-in (#1374)
+- fix(profiles): lock Manage Profiles again when Silo asks who's watching (#1483)
+- feat(auth): explain when a saved server can't be used and offer a way on (#1452)
+- fix(profiles): let a manager limit a profile's playback quality (#1400)
+- fix(profiles): add the maximum advisory age to the profile limits (#1445)
+- fix(profiles): allow single titles above a profile's limit (#1446)
+- feat(tv): list favorite audiobooks in Favorites (#1448)
+- fix(search): leave audiobooks out of phone search when they're hidden (#1470)
+- fix(phone): add and delete rows on Home and library pages (#1512)
+- fix(tv): add, delete, move and reset rows in Home Sections (#1528)
+- fix(catalog): keep loaded titles when the next page fails (#1472)
+- fix(detail): put the pickers beside Play on landscape tablets (#1430)
+- fix(detail): rate movies and series again on phone, tablet and TV (#1456)
+- feat(watch-party): let the host change the title while the party plays (#1463)
+- fix(watch-party): offer Return everyone to lobby when the title ends (#1509)
+- feat(watch-party): choose an episode inside the party picker (#1511)
+- fix(player): show and seek the title's own time on the lock screen (#1425)
+- fix(player): make the Skip Credits setting skip credits (#1450)
+- fix(player): return to Up Next when the next episode fails to start (#1513)
+- fix(player): do not treat a stream or download that stops early as finished (#1514)
+- fix(phone): keep saving watch progress while a video plays in the background (#1474)
+- fix(audiobooks): show the whole book and its chapter in system media controls (#1502)
+- fix(audiobooks): let the sleep timer stop at the end of the chapter (#1488)
+- fix(tv): give the phone remote the TV's own audio and subtitle menus (#1510)
+- feat(player): show AI subtitles while they are being made (#1435)
+- feat(player): show a second subtitle track above the first (#1493)
+- fix(downloads): keep one profile's downloads out of the next profile's list (#1500)
+- fix(downloads): choose the version and see what is included before downloading (#1489)
+- fix(downloads): warn before a large download or one that will not fit (#1538)
+- fix(downloads): show running downloads first with size, speed and time left (#1540)
+- fix(downloads): show what has been watched on the Downloads page (#1543)
+- fix(downloads): find every watched download to clear and let people review the list (#1545)
+- fix(downloads): show a download's state on the title page and let it be deleted there (#1535)
+- fix(downloads): download new episodes of a series automatically (#1507)
+- fix(downloads): notify when downloads finish or fail (#1552)
+- fix(downloads): pause and resume a download (#1553)
+- feat(downloads): delete episodes of a monitored series after they are watched (#1550)
+- feat(tv): read from the right in Arabic and Hebrew (#1549)
+- feat(player): keep browsing Silo while a video plays in Picture in Picture (#1548)
+
 ## 1.2.0-hevc (build 108) — 2026-12-25
 
 Based on upstream `main` at `4894afc90` (public version 1.2.0, tester build
