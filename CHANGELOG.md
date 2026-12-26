@@ -6,6 +6,22 @@ button, live AI subtitles, and an admin console. Fork builds use the upstream pu
 APKs are on the
 [`apk-builds`](https://github.com/edrock200/silo-android/tree/apk-builds) branch.
 
+## 1.2.0-hevc (build 110) — 2026-12-26
+
+Based on upstream `main` at `ba1894e00` (public version 1.2.0, tester build
+`v1.2.0-beta.34`), the same as build 109. Signed with the same key as build
+46. The admin spec was refreshed from silo-server `8050e778`.
+
+### Fork
+
+- Admin console: a new Server Live TV group for the Live TV the Silo server
+  now has (silo-server #7062, off by default): channels, sources (tuners and
+  playlists), guide sources, channel collections, who can watch, live streams
+  and history, and TV settings. This is separate from the fork's own Live TV,
+  which plays sources added on the device.
+- Admin console: Media transfers lists files sent outside a playback session;
+  users, access groups and policy have the new live stream limits.
+
 ## 1.2.0-hevc (build 109) — 2026-12-25
 
 Based on upstream `main` at `ba1894e00` (public version 1.2.0, tester build
