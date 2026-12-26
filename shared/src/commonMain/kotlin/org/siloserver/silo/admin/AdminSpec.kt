@@ -116,8 +116,19 @@ class AdminOperation(
     /** Path below `/api/v2/`, without the `admin/` prefix: `users/{id}`. */
     val relativePath: String = path.removePrefix("/api/v2/").removePrefix("admin/")
 
-    /** First path segment: the resource this operation belongs to (`users`). */
-    val resourceKey: String = relativePath.substringBefore('/')
+    /**
+     * The resource this operation belongs to: its first path segment
+     * (`users`), or for the server's Live TV the area under `tv/`.
+     */
+    val resourceKey: String = when (val first = relativePath.substringBefore('/')) {
+        "tv" -> when (val area = relativePath.removePrefix("tv/").substringBefore('/')) {
+            "channel-ids", "channel-numbers", "schedule-rule-preview" -> "tv/channels"
+            "live", "jobs" -> "tv/streams"
+            "home-rows" -> "tv/settings"
+            else -> "tv/$area"
+        }
+        else -> first
+    }
 
     val pathParams: List<AdminParam> get() = parameters.filter { it.location == "path" }
     val queryParams: List<AdminParam> get() = parameters.filter { it.location == "query" }
