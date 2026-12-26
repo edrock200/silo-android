@@ -6,6 +6,18 @@ button, live AI subtitles, and an admin console. Fork builds use the upstream pu
 APKs are on the
 [`apk-builds`](https://github.com/edrock200/silo-android/tree/apk-builds) branch.
 
+## 1.2.0-hevc (build 111) — 2026-12-26
+
+Based on upstream `main` at `649fe4ae3` (public version 1.2.0, tester build
+`v1.2.0-beta.34`). Signed with the same key as build 46. The admin spec was
+refreshed from silo-server `66016390`, with no change an admin would see.
+
+### From upstream
+
+- Dolby Vision Profile 10 (AV1) files play through their HDR base layer on
+  devices with a 10-bit hardware AV1 decoder but no Dolby Vision support for
+  them (#1597).
+
 ## 1.2.0-hevc (build 110) — 2026-12-26
 
 Based on upstream `main` at `ba1894e00` (public version 1.2.0, tester build
