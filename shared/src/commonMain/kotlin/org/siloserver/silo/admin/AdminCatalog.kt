@@ -5,11 +5,12 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
 
-/** Fork: the four groups the admin console's home shows, in order. */
+/** Fork: the groups the admin console's home shows, in order. */
 enum class AdminCategory(val title: String, val blurb: String) {
     Activity("Activity & requests", "What's playing, requests, tasks, scans and logs"),
     People("People & access", "Users, invitations, access groups, policy, devices and API keys"),
     Media("Media & libraries", "Libraries, scans, collections, home rows, metadata and subtitles"),
+    LiveTv("Server Live TV", "The server's own channels, sources, guides, access and live streams"),
     Server("Server setup", "Settings, nodes, plugins, notifications, branding and maintenance"),
 }
 
@@ -214,12 +215,20 @@ class AdminCatalog(val spec: AdminSpec) {
             "subtitle-jobs" to "AI subtitle jobs",
             "overlays" to "Custom overlays",
             "overlay-images" to "Overlay images",
+            "media-transfers" to "Media transfers",
+            "tv/channels" to "Channels",
+            "tv/sources" to "Sources (tuners and playlists)",
+            "tv/guide-sources" to "Guide sources",
+            "tv/collections" to "Channel collections",
+            "tv/access" to "Who can watch",
+            "tv/streams" to "Live streams and history",
+            "tv/settings" to "TV settings and On Now rows",
         )
 
         private val ACTIVITY = setOf(
             "dashboard", "stats", "sessions", "node-sessions", "requests", "request-counts", "tasks", "jobs",
             "logs", "server", "system", "playback-history", "insights", "stream-telemetry", "downloads",
-            "issues", "issue-trackers", "issue-settings", "subtitle-jobs",
+            "issues", "issue-trackers", "issue-settings", "subtitle-jobs", "media-transfers",
         )
         private val PEOPLE = setOf(
             "users", "invitations", "invite-codes", "access-groups", "policy", "devices", "api-keys",
@@ -234,7 +243,12 @@ class AdminCatalog(val spec: AdminSpec) {
             "request-settings",
         )
 
+        private val TV = setOf(
+            "tv/channels", "tv/sources", "tv/guide-sources", "tv/collections", "tv/access", "tv/streams", "tv/settings",
+        )
+
         fun categoryFor(key: String): AdminCategory = when (key) {
+            in TV -> AdminCategory.LiveTv
             in ACTIVITY -> AdminCategory.Activity
             in PEOPLE -> AdminCategory.People
             in MEDIA -> AdminCategory.Media
