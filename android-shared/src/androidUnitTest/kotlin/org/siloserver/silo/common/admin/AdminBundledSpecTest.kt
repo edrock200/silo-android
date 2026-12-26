@@ -37,6 +37,18 @@ class AdminBundledSpecTest {
     }
 
     @Test
+    fun theServersLiveTvHasItsOwnGroupOfNamedAreas() {
+        val live = catalog.operations.filter { it.relativePath.startsWith("tv/") }
+        val areas = catalog.resourcesIn(AdminCategory.LiveTv)
+        assertEquals(live.toSet(), areas.flatMap { it.operations }.toSet())
+        assertTrue(areas.none { '/' in it.title }, "unnamed: ${areas.map { it.title }}")
+        assertEquals("/api/v2/admin/tv/channels", catalog.resource("tv/channels")!!.primaryRead!!.path)
+        val sources = catalog.operation("GET", "/api/v2/admin/tv/sources")!!
+        val actions = catalog.itemActions(sources, emptyMap(), Json.parseToJsonElement("""{"id":"3","name":"Tuner"}"""))
+        assertTrue(actions.any { it.operation.relativePath == "tv/sources/{source_id}/refresh" })
+    }
+
+    @Test
     fun downloadsUploadsAndTheLogSocketAreLeftOut() {
         assertTrue(catalog.operations.all { it.isSupported })
         assertTrue(catalog.operations.size < catalog.spec.operations.size, "the spec has uploads and downloads to leave out")
