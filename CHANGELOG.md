@@ -6,6 +6,19 @@ button, live AI subtitles, and an admin console. Fork builds use the upstream pu
 APKs are on the
 [`apk-builds`](https://github.com/edrock200/silo-android/tree/apk-builds) branch.
 
+## 1.2.0-hevc (build 112) — 2026-12-27
+
+Based on upstream `main` at `d0b3b4335` (public version 1.2.0, tester build
+`v1.2.0-beta.34`). Signed with the same key as build 46. The admin spec was
+refreshed from silo-server `d0a9c150`, with no change an admin would see.
+
+### From upstream
+
+- Phone: the remote for another device shows Up Next in its own panel, no
+  longer over the artwork (#1605).
+- TV: moving up on Home past For You stays on the cards; the row's "See all"
+  link is gone (#1604).
+
 ## 1.2.0-hevc (build 111) — 2026-12-26
 
 Based on upstream `main` at `649fe4ae3` (public version 1.2.0, tester build
