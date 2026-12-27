@@ -41,8 +41,11 @@ data class AdminQuickAction(
  * finds the operations that apply to one item of a list.
  */
 class AdminCatalog(val spec: AdminSpec) {
-    /** The operations the console offers: those it can send and show (see [AdminOperation.isSupported]). */
-    val operations: List<AdminOperation> = spec.operations.filter { it.isSupported }
+    /**
+     * The operations the console offers: those it can send and show (see
+     * [AdminOperation.isSupported]), minus the web app's own bookkeeping.
+     */
+    val operations: List<AdminOperation> = spec.operations.filter { it.isSupported && it.relativePath !in WEB_ONLY }
 
     val resources: List<AdminResource> = operations
         .groupBy { it.resourceKey }
@@ -182,6 +185,9 @@ class AdminCatalog(val spec: AdminSpec) {
             { it.operation.relativePath.length },
             { it.operation.method },
         )
+
+        /** Claims the web's Server Wrapped pop-up; sent from here it would only use up the admin's invitation. */
+        private val WEB_ONLY = setOf("insights/wrapped/invitation")
 
         private val RESOURCE_TITLES = mapOf(
             "sessions" to "Now playing",
