@@ -6,6 +6,29 @@ button, live AI subtitles, and an admin console. Fork builds use the upstream pu
 APKs are on the
 [`apk-builds`](https://github.com/edrock200/silo-android/tree/apk-builds) branch.
 
+## 1.2.0-hevc (build 113) — 2026-12-27
+
+Based on upstream `main` at `8041c26c4` (public version 1.2.0, tester build
+`v1.2.0-beta.35`). Signed with the same key as build 46. The admin spec was
+refreshed from silo-server `f515befe`; its one new operation belongs to the
+web app's Server Wrapped pop-up, so the console leaves it out.
+
+### From upstream
+
+- TV: playback speeds from 0.5x to 3x, as on phone (#1393).
+- TV: no TrueHD passthrough dropouts at the start or after quick skips
+  (#1612); gray HDR PGS subtitles are white again (#1613).
+- Search has a new glass look on phone and TV, with requests grouped in their
+  own panel (#1617) and matched to the chosen filter (#1609).
+- The full page of a collection row has Shuffle (#1593).
+- TV: sideloaded installs are compiled with the baseline profile (#1611), and
+  Home's backdrops and card badges take less drawing (#1594, #1595, #1596,
+  #1600).
+- TV: deleting a profile asks on a glass dialog (#1571).
+- Evenly spaced badge letters (#1610), larger action captions on phone
+  (#1616), a More menu that doesn't shift on first tap (#1614), and calendar
+  episode details directly under short titles (#1615).
+
 ## 1.2.0-hevc (build 112) — 2026-12-27
 
 Based on upstream `main` at `d0b3b4335` (public version 1.2.0, tester build

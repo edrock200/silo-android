@@ -53,6 +53,7 @@ class AdminBundledSpecTest {
         assertTrue(catalog.operations.all { it.isSupported })
         assertTrue(catalog.operations.size < catalog.spec.operations.size, "the spec has uploads and downloads to leave out")
         assertTrue(catalog.operation("GET", "/api/v2/admin/logs/ws") == null)
+        assertTrue(catalog.operation("POST", "/api/v2/admin/insights/wrapped/invitation") == null)
         assertTrue(catalog.spec.source != null, "admin-spec.py stamps the contract's source")
     }
 
