@@ -375,7 +375,10 @@ fun TvMainShell(
         showAudiobooksTab = runCatching { tvLibraryScopeStore.getShowAudiobooksTab() }.getOrDefault(showAudiobooksTab)
         showAudiobooksTabResolved = true
     }
-    val showLiveTv by koinInject<org.siloserver.silo.common.iptv.IptvRepository>().hasLiveTv.collectAsState() // Fork: IPTV
+    // Fork: IPTV
+    val iptvRepository = koinInject<org.siloserver.silo.common.iptv.IptvRepository>()
+    val showLiveTv by iptvRepository.hasLiveTv.collectAsState()
+    val liveTvResolved by iptvRepository.liveTvResolved.collectAsState()
     val visibleRoots = remember(libraries, showAudiobooksTab, showLiveTv) {
         visibleTvRoots(libraries, showAudiobooks = showAudiobooksTab, showLiveTv = showLiveTv)
     }
@@ -1154,7 +1157,7 @@ fun TvMainShell(
         }
     }
 
-    LaunchedEffect(currentRoute, visibleRoots, librariesLoaded, showAudiobooksTabResolved, requestsKnownUnavailable) {
+    LaunchedEffect(currentRoute, visibleRoots, librariesLoaded, showAudiobooksTabResolved, liveTvResolved, requestsKnownUnavailable) {
         // The Requests page and request details close once the server answers
         // that requests are off, back to whatever opened them, as Back would:
         // a detail opened from Search lands on Search, and Requests opened
@@ -1190,6 +1193,8 @@ fun TvMainShell(
         // would silently eject the user back to Home. If the selected root is a
         // LibraryType whose type has no libraries, snap to Home.
         val selected = mapRouteToRoot(currentRoute) ?: return@LaunchedEffect
+        // Fork: a Live TV page restored after the app was closed waits for the profile's sources.
+        if (selected == TvRootDestination.LiveTv && !liveTvResolved) return@LaunchedEffect
         if (!selected.isVisibleIn(visibleRoots)) {
             navigateToRoute(firstTvRoute())
         }
