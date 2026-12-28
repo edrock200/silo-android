@@ -22,6 +22,7 @@ import kotlinx.serialization.json.contentOrNull
 import org.siloserver.silo.admin.AdminBoundOperation
 import org.siloserver.silo.admin.AdminCatalog
 import org.siloserver.silo.admin.AdminCategory
+import org.siloserver.silo.admin.AdminCurrentValues
 import org.siloserver.silo.admin.AdminDisplay
 import org.siloserver.silo.admin.AdminFieldKind
 import org.siloserver.silo.admin.AdminForm
@@ -276,7 +277,7 @@ class AdminConsoleViewModel(
         val form = AdminForm(bound.operation, bound.pathValues)
         val values = form.initialValues() + query.mapKeys { "@query.${it.key}" }
         val op = bound.operation
-        val hasTagSource = prefillSource(op) != null
+        val hasTagSource = currentValuesOf(op) != null
         val prefillable = !op.isRead && bound.missingPathParams.isEmpty() && hasTagSource
         val phase = when {
             prefillable -> AdminRunPhase.Preparing
@@ -423,7 +424,7 @@ class AdminConsoleViewModel(
                 pathValues = request.pathValues,
                 query = request.query,
                 body = body,
-                ifMatch = etag?.takeIf { sending.operation.acceptsIfMatch },
+                ifMatch = etag?.takeIf { sending.operation.sendsIfMatch },
                 onRefusal = refusal,
             )
             var retryIdentity: Map<String, String>? = null
@@ -436,7 +437,7 @@ class AdminConsoleViewModel(
                 body = sending.form.build(sending.values + identity).getOrNull()?.body
                 if (body != null) {
                     retryIdentity = identity
-                    result = api.call(sending.operation, request.pathValues, request.query, body, etag?.takeIf { sending.operation.acceptsIfMatch })
+                    result = api.call(sending.operation, request.pathValues, request.query, body, etag?.takeIf { sending.operation.sendsIfMatch })
                 }
             }
             val outcome = result
@@ -493,21 +494,21 @@ class AdminConsoleViewModel(
     /** For an edit: the current record fills the form, and its version tag is kept. */
     private fun prefill(runId: Long) {
         val run = findRun(runId) ?: return
-        val source = prefillSource(run.operation) ?: return
+        val source = currentValuesOf(run.operation) ?: return
         jobs[runId] = viewModelScope.launch {
-            val result = api.call(source, run.bound.pathValues)
+            val result = api.call(source.read, run.bound.pathValues)
             updateRun(runId) { current ->
                 when (result) {
                     is ApiResult.Success -> {
-                        val record = result.data.body
+                        val record = source.member?.let { (result.data.body as? JsonObject)?.get(it) } ?: result.data.body.takeIf { source.member == null }
                         val fill = if (current.operation.method == "PUT" || current.operation.method == "PATCH") {
                             // Some reads wrap the record (`{user: {...}}`); edit the inner one.
-                            unwrap(record, current.form)
+                            if (source.ofParent) record else unwrap(record, current.form)
                         } else null
                         current.copy(
                             phase = AdminRunPhase.Editing,
                             values = if (fill != null) current.form.initialValues(fill) + current.presetQuery.mapKeys { "@query.${it.key}" } else current.values,
-                            etag = result.data.etag,
+                            etag = tagOf(source, result.data),
                             stale = false,
                         )
                     }
@@ -532,13 +533,15 @@ class AdminConsoleViewModel(
     }
 
     private suspend fun fetchEtag(operation: AdminOperation, pathValues: Map<String, String>): String? {
-        val source = prefillSource(operation) ?: return null
-        return (api.call(source, pathValues) as? ApiResult.Success)?.data?.etag
+        val source = currentValuesOf(operation) ?: return null
+        return (api.call(source.read, pathValues) as? ApiResult.Success)?.data?.let { tagOf(source, it) }
     }
 
-    /** The plain read on the same path, when the server offers one. */
-    private fun prefillSource(operation: AdminOperation): AdminOperation? =
-        _state.value.catalog?.operation("GET", operation.path)?.takeIf { it !== operation && !operation.isRead }
+    /** A record read for one of its parts carries the tag its changes take in the body too. */
+    private fun tagOf(source: AdminCurrentValues, response: AdminResponse): String? =
+        response.etag ?: if (source.ofParent) AdminCatalog.versionTagOf(response.body) else null
+
+    private fun currentValuesOf(operation: AdminOperation): AdminCurrentValues? = _state.value.catalog?.currentValues(operation)
 
     private companion object {
         /** On a stale command refusal, the session's latest applied sequence. */

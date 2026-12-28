@@ -321,4 +321,21 @@ class IptvRepositoryTest {
         assertEquals(IptvResult.Failed(IptvError.LoginRefused), repo.testXtreamLogin(server.base, "demo", "wrong"))
         assertTrue(repo.addSource(m3uConfig().copy(m3uUrl = " "), refresh = false) is IptvResult.Failed)
     }
+
+    @Test
+    fun takingALockOffAGroupNeedsThePin(): Unit = runBlocking {
+        val source = add(m3uConfig())
+        assertTrue(repo.liveTvResolved.value)
+        fun locked() = repo.sources.value.single().config.lockedGroups
+        assertTrue(repo.setGroupLocked(source.id, "Sport", true))
+        assertTrue(repo.setGroupLocked(source.id, "Sport", false), "no PIN is set")
+        repo.setParentalPin("1234")
+        assertTrue(repo.setGroupLocked(source.id, "Sport", true), "locking never needs it")
+        assertFalse(repo.setGroupLocked(source.id, "Sport", false))
+        assertFalse(repo.unlockGroupWithPin(source.id, "Sport", "0000"))
+        assertEquals(listOf("Sport"), locked())
+        assertTrue(repo.unlockGroupWithPin(source.id, "Sport", "1234"))
+        assertEquals(emptyList(), locked())
+        assertFalse(repo.parentalUnlocked.value, "other locked groups stay hidden")
+    }
 }

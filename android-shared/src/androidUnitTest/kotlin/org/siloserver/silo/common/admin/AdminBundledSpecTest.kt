@@ -72,4 +72,39 @@ class AdminBundledSpecTest {
         val settings = AdminForm(catalog.operation("PUT", "/api/v2/admin/settings")!!)
         assertEquals(AdminFieldKind.KeyValues, settings.fields.single().kind)
     }
+
+    private fun put(path: String) = catalog.operation("PUT", "/api/v2/admin/$path")!!
+
+    @Test
+    fun wholeSetReplacementsStartFromTheRecordTheyBelongTo() {
+        val lists = listOf("tv/channels/{channel_id}/collections", "tv/collections/{collection_id}/channels", "tv/collections/{collection_id}/contents")
+        for (path in lists) {
+            val current = catalog.currentValues(put(path))!!
+            assertEquals("/api/v2/admin/" + path.substringBeforeLast('/'), current.read.path)
+            assertTrue(current.ofParent && current.member == null)
+        }
+        assertEquals("schedule_rule", catalog.currentValues(put("tv/channels/{channel_id}/schedule-rule"))!!.member)
+        assertEquals(null, catalog.currentValues(put("tv/channels/{channel_id}/delay")), "the channel doesn't say its fixed delay")
+    }
+
+    @Test
+    fun prefilledMembersTheServerRefusesAreLeftOut() {
+        val profiles = AdminForm(put("tv/collections/{collection_id}/profiles"), mapOf("collection_id" to "c"))
+        val read = Json.parseToJsonElement(
+            """{"collection_id":"c","profiles":[{"user_id":"1","profile_id":"p","user_name":"Ann","profile_name":"Kid","is_child":true}]}""",
+        )
+        assertEquals(
+            Json.parseToJsonElement("""{"profiles":[{"user_id":"1","profile_id":"p"}]}"""),
+            profiles.build(profiles.initialValues(read)).getOrThrow().body,
+        )
+        val rule = AdminForm(put("tv/channels/{channel_id}/schedule-rule"), mapOf("channel_id" to "7"))
+        val stored = Json.parseToJsonElement("""{"ordering":"shuffle","rotation":{},"seed":5}""")
+        assertEquals(stored, rule.build(rule.initialValues(stored)).getOrThrow().body, "an empty rotation is a setting")
+    }
+
+    @Test
+    fun readsNeverSendAVersionTag() {
+        assertTrue(catalog.operations.filter { it.isRead }.let { reads -> reads.any { it.acceptsIfMatch } && reads.none { it.sendsIfMatch } })
+        assertTrue(put("nodes/{id}").sendsIfMatch)
+    }
 }

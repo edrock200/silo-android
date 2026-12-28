@@ -60,6 +60,10 @@ unless this file says otherwise.
   kotlinx.serialization) **encrypted** with an Android Keystore AES-GCM key (`IptvSecretBox`; alias
   `silo_iptv_config_v1`). `scope` = `IptvScope.key` = sha256(`serverId|accountId|profileId`) hex, first 32.
   Every other table is keyed by `source_id`, so a profile sees only its own sources' rows.
+- Stream addresses, headers, archive templates and the playlist's own guide addresses are sealed too
+  (`IptvRowSeal`): AES-GCM with a random row key that `IptvSecretBox` seals in `scope_meta` (scope `''`, key
+  `row_key`), because one Keystore call per row is far too slow for large playlists. Lists never carry
+  addresses; only `IptvStore.channel` and `vodRow` open them. Rows from before build 115 are sealed once at start.
 - `IptvScopeProvider` (singleton) exposes `scope: StateFlow<IptvScope?>` built from
   `TokenManager.snapshotCurrentScope()` + `ServerRegistry.activeAccountId`, refreshed on
   `IdentityTransitionBarrier.transitions` (DID_CHANGE) — see `ImageCapabilitiesSession.start()`. A profile

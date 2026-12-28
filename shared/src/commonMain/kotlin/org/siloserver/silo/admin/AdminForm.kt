@@ -102,7 +102,12 @@ class AdminForm(
         val values = HashMap<String, String>()
         val body = operation.requestBody?.schema
         for (field in fields) {
-            if (field.kind == AdminFieldKind.Group) continue
+            if (field.kind == AdminFieldKind.Group) {
+                // An empty object can mean something by being there (a
+                // schedule's rotation), so an edit sends it back.
+                if ((prefill?.let { valueAt(it, field.path) } as? JsonObject)?.isEmpty() == true) values[field.key] = EMPTY_OBJECT
+                continue
+            }
             if (field.isParam) {
                 field.placeholder?.let { } // params start empty
                 continue
@@ -110,7 +115,9 @@ class AdminForm(
             val schema = body?.let { schemaAt(it, field.path) }
             val current = prefill?.let { valueAt(it, field.path) }
             val source = current ?: schema?.default
-            if (source != null && source !is JsonNull) values[field.key] = toText(source, field.kind)
+            if (source != null && source !is JsonNull) {
+                values[field.key] = toText(schema?.let { accepted(source, it) } ?: source, field.kind)
+            }
         }
         if (bodyIsRawJson && prefill != null) values[RAW_BODY_KEY] = PRETTY.encodeToString(JsonElement.serializer(), prefill)
         return values
@@ -160,6 +167,7 @@ class AdminForm(
                 if (prop.isObject && prop.properties.isNotEmpty() && depthOk(childPath)) {
                     val nested = buildBody(prop, childPath, values).getOrElse { return Result.failure(it) }
                     if (nested != null) { put(name, nested); any = true }
+                    else if (values[key] == EMPTY_OBJECT) { put(name, JsonObject(emptyMap())); any = true }
                     else if (required && path.isEmpty()) { put(name, JsonObject(emptyMap())); any = true }
                     continue
                 }
@@ -308,6 +316,20 @@ class AdminForm(
 
     companion object {
         const val RAW_BODY_KEY = "@body"
+        private const val EMPTY_OBJECT = "{}"
+
+        /**
+         * [value] with only the members [schema] takes: a read often adds
+         * some (names, counts) that a closed request body refuses. Objects
+         * the schema doesn't describe, or leaves open, are kept whole.
+         */
+        internal fun accepted(value: JsonElement, schema: AdminSchema): JsonElement = when (value) {
+            is JsonArray -> schema.items?.let { items -> JsonArray(value.map { accepted(it, items) }) } ?: value
+            is JsonObject -> if (schema.properties.isEmpty() || !schema.isClosed) value else JsonObject(
+                value.mapNotNull { (key, member) -> schema.property(key)?.let { key to accepted(member, it) } }.toMap(),
+            )
+            else -> value
+        }
         /** The held identity of a sequenced command; see [sendsCommandIdentity]. */
         const val COMMAND_ID_KEY = "@command.id"
         const val COMMAND_SEQUENCE_KEY = "@command.sequence"

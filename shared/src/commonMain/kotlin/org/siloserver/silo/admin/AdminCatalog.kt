@@ -28,6 +28,9 @@ data class AdminResource(
             ?: operations.firstOrNull { it.returnsList && it.pathParams.isEmpty() }
 }
 
+/** Where a change finds its current values: a [read], and the [member] of its answer that holds them (null: the answer itself). */
+data class AdminCurrentValues(val read: AdminOperation, val ofParent: Boolean = false, val member: String? = null)
+
 /** A one-tap shortcut on the console home, with the query it opens with. */
 data class AdminQuickAction(
     val title: String,
@@ -58,6 +61,28 @@ class AdminCatalog(val spec: AdminSpec) {
 
     fun operation(method: String, path: String): AdminOperation? =
         operations.firstOrNull { it.method == method && it.path == path }
+
+    /**
+     * The read that supplies the current values of [change]: the one on the
+     * same path, or for a "replace" without a read of its own the read of the
+     * record it belongs to (`PUT tv/channels/{id}/collections` replaces the
+     * channel's `collection_ids`).
+     */
+    fun currentValues(change: AdminOperation): AdminCurrentValues? {
+        if (change.isRead) return null
+        operation("GET", change.path)?.let { return AdminCurrentValues(it) }
+        if (change.method != "PUT") return null
+        val part = change.path.substringAfterLast('/')
+        if (part.isEmpty() || part.startsWith("{")) return null
+        val read = operation("GET", change.path.substringBeforeLast('/')) ?: return null
+        val record = read.successSchema ?: return null
+        val body = change.requestBody?.takeIf { it.isJson }?.schema ?: return null
+        if (body.required.isEmpty()) return null
+        if (record.properties.keys.containsAll(body.required)) return AdminCurrentValues(read, ofParent = true)
+        val member = part.replace('-', '_')
+        val nested = record.property(member) ?: return null
+        return if (nested.properties.keys.containsAll(body.required)) AdminCurrentValues(read, ofParent = true, member = member) else null
+    }
 
     private fun op(method: String, relative: String): AdminOperation? =
         operations.firstOrNull { it.method == method && it.relativePath == relative }
