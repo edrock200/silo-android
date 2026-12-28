@@ -62,7 +62,7 @@ class IptvSyncTest {
         val channels = store.channels(source.id)
         assertEquals("Channel 1 HD", channels.first().name)
         assertEquals("News", channels.first().group)
-        assertEquals("FakePlayer/1.0", channels.first().headers["User-Agent"])
+        assertEquals("FakePlayer/1.0", store.channel(source.id, channels.first().id)!!.headers["User-Agent"])
         assertEquals(IptvCatchupMode.SHIFT, channels.first().catchupMode, "the header catch-up applies to every entry")
         assertEquals(3, channels.first().catchupDays)
         assertEquals(listOf("${server.base}/epg.xml.gz"), w.guideUrls(source))
@@ -148,7 +148,7 @@ class IptvSyncTest {
         assertEquals(2, total)
         val arrival = rows.first { it.name.startsWith("Arrival") }
         assertEquals(2016, arrival.year)
-        assertEquals("https://ref.example/", arrival.headers["Referer"])
+        assertEquals("https://ref.example/", store.vodRow(arrival.sourceId, IptvGroupKind.MOVIE, arrival.id)!!.headers["Referer"])
         assertEquals(9, worker().importPlaylist(off))
         assertEquals(0, store.vodCount(off.id, IptvGroupKind.MOVIE), "turning it off clears the movies")
     }

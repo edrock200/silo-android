@@ -6,6 +6,7 @@ import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.intOrNull
 import org.siloserver.silo.model.playback.PlaybackSubtitleInventoryItemV3
 import org.siloserver.silo.model.playback.PlayerSubtitleInfo
+import org.siloserver.silo.model.subtitles.SubtitleSyncState
 import org.siloserver.silo.model.playback.SUBTITLE_DELIVERY_BURN_IN_ONLY
 import org.siloserver.silo.model.playback.SUBTITLE_DELIVERY_SIDECAR
 import org.siloserver.silo.model.playback.SUBTITLE_SOURCE_DOWNLOADED
@@ -83,3 +84,17 @@ fun applyAuthoritativeSubtitleReadyTrack(
     if (rows.map(PlayerSubtitleInfo::index) != rows.indices.toList()) return null
     return rows
 }
+
+/**
+ * Fork: the row of the stored subtitle [subtitleId], if [rows] lists it once.
+ * A plan's inventory names tracks by position (`file:7:subtitle:2`); the
+ * stored id is in the row's sync key or the address it is served from.
+ */
+fun storedSubtitleRow(rows: List<PlayerSubtitleInfo>, subtitleId: Int): PlayerSubtitleInfo? =
+    rows.filter { row ->
+        row.downloadId == subtitleId ||
+            row.syncKey == SubtitleSyncState.storedKey(subtitleId) ||
+            listOfNotNull(row.url, row.sidecarUrl).any { url ->
+                url.substringAfter('?', "").substringBefore('#').split('&').any { it == "downloaded_subtitle_id=$subtitleId" }
+            }
+    }.singleOrNull()

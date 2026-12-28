@@ -136,6 +136,12 @@ class AdminOperation(
     /** Requires an `If-Match` version tag (optimistic concurrency). */
     val needsIfMatch: Boolean
         get() = guarded || parameters.any { it.location == "header" && it.name.equals("If-Match", true) && it.required }
+    /**
+     * Send the tag held for the record. Never on a read: many declare
+     * `If-Match`, and repeating one after a change would be refused (412)
+     * for the very change it is meant to show.
+     */
+    val sendsIfMatch: Boolean get() = acceptsIfMatch && !isRead
     val acceptsIfMatch: Boolean get() = needsIfMatch || parameters.any { it.location == "header" && it.name.equals("If-Match", true) }
 
     /**
@@ -265,6 +271,9 @@ class AdminSchema internal constructor(
 
     /** Schema of free-form map values (`additionalProperties: {...}`), if any. */
     val mapValues: AdminSchema? by lazy { spec.schema(raw["additionalProperties"] as? JsonObject) }
+
+    /** `additionalProperties: false`: members it doesn't list are refused. */
+    val isClosed: Boolean get() = (raw["additionalProperties"] as? JsonPrimitive)?.booleanOrNull == false
 
     fun property(name: String): AdminSchema? = properties[name]
 }

@@ -10,7 +10,10 @@ import kotlinx.coroutines.withContext
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.*
+import kotlin.time.Clock
+import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
+import kotlin.time.Instant
 import kotlin.time.TimeSource
 import org.siloserver.silo.model.subtitles.*
 import org.siloserver.silo.network.*
@@ -48,7 +51,10 @@ class SubtitleAiCreateV2Api(
     // running job, but not onto one that already finished (and transcription
     // never reuses a result), so after the cooldown the job list is checked
     // first: a matching job is adopted, and only with none is it resent.
-    private val unresolved = mutableMapOf<Intent, TimeSource.Monotonic.ValueTimeMark>()
+    private val unresolved = mutableMapOf<Intent, Fence>()
+
+    /** When the uncertain request was [first] sent (wall clock, to compare with a job's creation) and [last] tried. */
+    private class Fence(val first: Instant, val last: TimeSource.Monotonic.ValueTimeMark)
 
     suspend fun create(request: SubtitleTranslateRequest, expected: AuthScopeSnapshot? = null): ApiResult<SubtitleAiJobResponse> {
         val owner = expected ?: tokens.snapshotCurrentScope() ?: return identityChanged()
@@ -60,21 +66,22 @@ class SubtitleAiCreateV2Api(
         }
         val intent = Intent(owner, request.mediaFileId, request.kind, request.sourceIndex,
             request.sourceLanguage.orEmpty(), request.targetLanguage.orEmpty())
-        var retryOfUncertain = false
+        var lostSince: Instant? = null
         val fenced = mutex.withLock {
-            val since = unresolved[intent]
-            retryOfUncertain = since != null
-            if (since != null && since.elapsedNow() < UNCERTAIN_RETRY_AFTER) {
+            val fence = unresolved[intent]
+            lostSince = fence?.first
+            if (fence != null && fence.last.elapsedNow() < UNCERTAIN_RETRY_AFTER) {
                 true
             } else {
-                unresolved[intent] = TimeSource.Monotonic.markNow()
+                unresolved[intent] = Fence(fence?.first ?: Clock.System.now(), TimeSource.Monotonic.markNow())
                 false
             }
         }
         if (fenced) return ApiResult.Error(0, "subtitle_creation_uncertain",
             "This subtitle request is pending or may have started. Try again in a minute if nothing appears.")
-        if (retryOfUncertain && aiReads != null) {
-            when (val lost = findLostJob(aiReads, request, owner)) {
+        val since = lostSince
+        if (since != null && aiReads != null) {
+            when (val lost = findLostJob(aiReads, request, owner, since)) {
                 is LostJob.Found -> {
                     withContext(NonCancellable) { mutex.withLock { unresolved.remove(intent) } }
                     return ApiResult.Success(SubtitleAiJobResponse(lost.job, liveDeliveryAttached = false))
@@ -148,22 +155,28 @@ class SubtitleAiCreateV2Api(
         reads: SubtitleAiReadsV2Api,
         request: SubtitleTranslateRequest,
         owner: AuthScopeSnapshot,
+        since: Instant,
     ): LostJob {
         val listed = reads.jobs(request.mediaFileId, owner)
         if (listed !is ApiResult.Success) return LostJob.Unknown
-        return lostJobFor(request, listed.data.jobs)?.let(LostJob::Found) ?: LostJob.None
+        return lostJobFor(request, listed.data.jobs, since)?.let(LostJob::Found) ?: LostJob.None
     }
 
     internal companion object {
         val UNCERTAIN_RETRY_AFTER = 60.seconds
 
+        /** How far this device's clock may be ahead of the server's. */
+        private val CLOCK_TOLERANCE = 5.minutes
+
         /**
          * The job a lost request for [request] most likely created: the newest
          * job (highest id) of the same kind, source and target, if it is still
          * running or completed with a result. A failed or cancelled newest
-         * job means a new request is wanted.
+         * job means a new request is wanted, and so does one that finished
+         * from before the request was first sent ([since]): the server keeps
+         * listing it after its subtitle was deleted.
          */
-        internal fun lostJobFor(request: SubtitleTranslateRequest, jobs: List<SubtitleAiJob>): SubtitleAiJob? {
+        internal fun lostJobFor(request: SubtitleTranslateRequest, jobs: List<SubtitleAiJob>, since: Instant): SubtitleAiJob? {
             val target = request.targetLanguage.orEmpty().trim()
             val newest = jobs
                 .filter { job ->
@@ -176,7 +189,10 @@ class SubtitleAiCreateV2Api(
                 ?: return null
             return when {
                 !newest.isTerminal -> newest
-                newest.status == SubtitleAiJobStatus.Completed -> newest.takeIf { it.resultSubtitleId != null }
+                newest.status == SubtitleAiJobStatus.Completed -> newest.takeIf {
+                    val created = Instant.parseOrNull(it.createdAt)
+                    it.resultSubtitleId != null && (created == null || created >= since - CLOCK_TOLERANCE)
+                }
                 else -> null
             }
         }

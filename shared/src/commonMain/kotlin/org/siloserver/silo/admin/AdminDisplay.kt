@@ -42,9 +42,15 @@ object AdminDisplay {
         is JsonObject -> {
             val items = response["items"] as? JsonArray
             if (items == null) {
-                // Some reads wrap their list under another name; take the only array.
+                // Some reads wrap their list under another name; take the only
+                // array when the rest is counts and echoed ids. Anything else
+                // (an access mode, a switch) must stay visible, so the answer
+                // is shown as a record.
                 val arrays = response.entries.filter { it.value is JsonArray }
-                if (arrays.size == 1 && response.size <= 3) AdminPage((arrays.single().value as JsonArray).toList(), null) else null
+                val list = arrays.singleOrNull()?.takeIf {
+                    response.entries.all { (key, value) -> key == it.key || isListDetail(key, value) }
+                }
+                list?.let { AdminPage((it.value as JsonArray).toList(), null) }
             } else {
                 val page = response["page"] as? JsonObject
                 val more = (page?.get("has_more") as? JsonPrimitive)?.booleanOrNull == true
@@ -54,6 +60,13 @@ object AdminDisplay {
         }
         else -> null
     }
+
+    private val LIST_DETAILS = setOf("total", "count", "matching", "success", "limit", "offset", "hours", "since")
+
+    /** Whether [key] beside a list says nothing about it a reader would miss. */
+    private fun isListDetail(key: String, value: JsonElement): Boolean =
+        value is JsonNull || (value is JsonPrimitive && value.contentOrNull.isNullOrBlank()) ||
+            (value is JsonPrimitive && (key in LIST_DETAILS || key.endsWith("_id") || key.endsWith("_key")))
 
     fun title(item: JsonElement): String {
         val obj = item as? JsonObject ?: return text(item)

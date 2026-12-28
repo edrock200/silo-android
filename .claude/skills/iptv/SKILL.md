@@ -21,6 +21,11 @@ follows.
 - Never log a stream, playlist, guide or Xtream API address, username, password or PIN. Use `IptvLog`
   (`[iptv]`) and `IptvRedactor.describe(e)`. The store never keeps an Xtream stream URL.
 - Source settings are encrypted at rest (`IptvSecretBox`, Keystore AES-GCM, alias `silo_iptv_config_v1`).
+- Stream addresses, headers and archive templates in `channels`/`vod`, and the playlist's guide addresses, are sealed
+  per row (`IptvRowSeal`). Lists (`channels`, `vodPage`, search) return them empty; read `store.channel`/`vodRow` to
+  play. Store any new value that can hold an address with `putSecretMeta` or `seal`, never in the clear.
+- Unlocking a group needs the PIN: `setGroupLocked` returns false and the editor calls `unlockGroupWithPin`.
+- New player routes go into `IptvRoutes.PLAYERS`, so a remote start can't play a Silo video over them.
 - Never send Silo credentials to an IPTV host: the player and refresh use `IptvHttp.client` (plain OkHttp, UA
   "Silo" unless the source sets one). Logos load through the app's Coil loader, which carries no Silo login and
   trusts normally for non-Silo hosts (checked 2026-12).

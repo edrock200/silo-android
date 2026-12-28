@@ -1093,7 +1093,8 @@ fun TvAppNavigation(
                     canReceive() && (remoteWindow.isWindowFocused || remoteDevices.picker.value) && navController.currentDestination?.route?.let {
                         it !in preMainAuthRoutes && it !in TvProfilePromptPickerRoutes &&
                             it != TvRoute.Player.ROUTE && it != TvRoute.AudiobookPlayer.ROUTE &&
-                            it != TvRoute.WatchPartyLobby.ROUTE && it != TvRoute.WatchPartyHub.ROUTE
+                            it != TvRoute.WatchPartyLobby.ROUTE && it != TvRoute.WatchPartyHub.ROUTE &&
+                            it !in org.siloserver.silo.common.iptv.IptvRoutes.PLAYERS // Fork: IPTV
                     } == true
                 },
                 open = { start ->

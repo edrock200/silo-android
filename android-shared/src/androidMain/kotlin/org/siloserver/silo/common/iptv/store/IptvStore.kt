@@ -24,6 +24,7 @@ import org.siloserver.silo.common.iptv.IptvSyncRecord
 import org.siloserver.silo.common.iptv.IptvVodRow
 import org.siloserver.silo.common.iptv.IptvVodSort
 import org.siloserver.silo.common.iptv.live.IptvCatchupMode
+import org.siloserver.silo.common.iptv.sync.IptvMetaKeys
 
 /** What guide matching needs of a channel (a few columns, read a page at a time). */
 data class IptvChannelGuideKey(
@@ -63,6 +64,9 @@ data class IptvChannelOverride(
 open class IptvStore(private val database: IptvDatabase, private val secretBox: IptvSecretBox) {
     private val db: SQLiteDatabase get() = database.writableDatabase
     private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true; explicitNulls = false }
+
+    /** Seals what a playlist row keeps secret; its own key is a sealed `scope_meta` row of no scope. */
+    private val rowSeal = IptvRowSeal(secretBox, loadKey = { rawScopeMeta("", ROW_KEY) }, saveKey = { putRawScopeMeta("", ROW_KEY, it) })
 
     fun close() = database.close()
 
@@ -222,31 +226,79 @@ open class IptvStore(private val database: IptvDatabase, private val secretBox: 
             exec("DELETE FROM scope_meta WHERE scope = ? AND key = ?", scopeKey, key)
             return
         }
+        putRawScopeMeta(scopeKey, key, secretBox.encrypt(value))
+    }
+
+    private fun putRawScopeMeta(scopeKey: String, key: String, value: ByteArray) {
         db.compileStatement("INSERT OR REPLACE INTO scope_meta (scope, key, value) VALUES (?, ?, ?)").use {
-            it.bindAll(listOf(scopeKey, key, secretBox.encrypt(value)))
+            it.bindAll(listOf(scopeKey, key, value))
             it.executeInsert()
         }
     }
 
     fun scopeSecret(scopeKey: String, key: String): ByteArray? =
+        rawScopeMeta(scopeKey, key)?.let { runCatching { secretBox.decrypt(it) }.getOrNull() }
+
+    private fun rawScopeMeta(scopeKey: String, key: String): ByteArray? =
         query("SELECT value FROM scope_meta WHERE scope = ? AND key = ?", arrayOf(scopeKey, key)) { c ->
-            if (!c.moveToFirst() || c.isNull(0)) null else runCatching { secretBox.decrypt(c.getBlob(0)) }.getOrNull()
+            if (!c.moveToFirst() || c.isNull(0)) null else c.getBlob(0)
         }
+
+    private fun seal(text: String?): String? = if (text.isNullOrEmpty()) text else rowSeal.seal(text)
+
+    private fun open(stored: String?): String? = if (stored.isNullOrEmpty()) stored else rowSeal.open(stored)
+
+    /**
+     * Seals the addresses stored in the clear before build 115. Runs once, in
+     * short transactions, next to whatever else the app does.
+     */
+    fun sealPlainRows() {
+        if (rawScopeMeta("", ROWS_SEALED) != null) return
+        rowSeal.prepare()
+        for ((table, columns) in SEALED_COLUMNS) {
+            var after = 0L
+            while (true) {
+                val last = transaction {
+                    val rows = rawQuery(
+                        "SELECT rowid, ${columns.joinToString(", ")} FROM $table WHERE rowid > $after ORDER BY rowid LIMIT $SEAL_BATCH",
+                        null,
+                    ).use { c ->
+                        buildList {
+                            while (c.moveToNext()) add(c.getLong(0) to columns.indices.map { if (c.isNull(it + 1)) null else c.getString(it + 1) })
+                        }
+                    }
+                    compileStatement("UPDATE $table SET ${columns.joinToString(", ") { "$it = ?" }} WHERE rowid = ?").use { s ->
+                        for ((rowId, values) in rows) {
+                            if (values.none { !it.isNullOrEmpty() && !it.startsWith(IptvRowSeal.PREFIX) }) continue
+                            s.bindAll(values.map { if (it?.startsWith(IptvRowSeal.PREFIX) == true) it else seal(it) } + rowId)
+                            s.executeUpdateDelete()
+                        }
+                    }
+                    rows.lastOrNull()?.first
+                } ?: break
+                after = last
+            }
+        }
+        for (id in query("SELECT id FROM sources", null) { c -> buildList { while (c.moveToNext()) add(c.getString(0)) } }) {
+            secretMeta(id, IptvMetaKeys.HEADER_EPG)?.let { putSecretMeta(id, IptvMetaKeys.HEADER_EPG, it) }
+        }
+        putRawScopeMeta("", ROWS_SEALED, byteArrayOf(1))
+    }
 
     // ---- channels ------------------------------------------------------------
 
     fun beginChannelImport(sourceId: String) = exec("DELETE FROM channels_staging WHERE source_id = ?", sourceId)
 
-    fun stageChannels(sourceId: String, channels: List<IptvChannel>) = insertMany(
-        "INSERT OR REPLACE INTO channels_staging ($CHANNEL_COLUMNS) VALUES (${marks(19)})",
-        channels,
-    ) { c ->
-        val name = c.originalName ?: c.name
-        listOf(
-            sourceId, c.id, name, c.playlistNumber, c.sortIndex, c.group, c.logo, c.url, c.tvgId, c.tvgName,
-            c.tvgShiftHours, c.catchupMode.id, c.catchupDays, c.catchupSource, c.radio, encodeHeaders(c.headers),
-            c.xtreamId, c.epgChannelId, name.lowercase(),
-        )
+    fun stageChannels(sourceId: String, channels: List<IptvChannel>) {
+        rowSeal.prepare()
+        insertMany("INSERT OR REPLACE INTO channels_staging ($CHANNEL_COLUMNS) VALUES (${marks(19)})", channels) { c ->
+            val name = c.originalName ?: c.name
+            listOf(
+                sourceId, c.id, name, c.playlistNumber, c.sortIndex, c.group, c.logo, seal(c.url), c.tvgId, c.tvgName,
+                c.tvgShiftHours, c.catchupMode.id, c.catchupDays, seal(c.catchupSource), c.radio, seal(encodeHeaders(c.headers)),
+                c.xtreamId, c.epgChannelId, name.lowercase(),
+            )
+        }
     }
 
     fun stagedChannelCount(sourceId: String): Int =
@@ -282,7 +334,8 @@ open class IptvStore(private val database: IptvDatabase, private val secretBox: 
         }
     }
 
-    private fun channelFrom(c: Cursor): IptvChannel {
+    /** Without [addresses] the stream address, headers and archive template stay sealed and are left out. */
+    private fun channelFrom(c: Cursor, addresses: Boolean): IptvChannel {
         val overrideName = c.strOrNull("o_name")
         val original = c.str("name")
         val manualEpg = c.strOrNull("o_epg")
@@ -296,15 +349,15 @@ open class IptvStore(private val database: IptvDatabase, private val secretBox: 
             sortIndex = c.int("sort_index"),
             group = c.strOrNull("grp"),
             logo = c.strOrNull("logo"),
-            url = c.str("url"),
+            url = if (addresses) open(c.str("url")).orEmpty() else "",
             tvgId = c.strOrNull("tvg_id"),
             tvgName = c.strOrNull("tvg_name"),
             tvgShiftHours = c.doubleOrNull("tvg_shift"),
             catchupMode = IptvCatchupMode.parse(c.strOrNull("catchup")),
             catchupDays = c.intOrNull("catchup_days"),
-            catchupSource = c.strOrNull("catchup_source"),
+            catchupSource = if (addresses) open(c.strOrNull("catchup_source")) else null,
             radio = c.int("radio") == 1,
-            headers = decodeHeaders(c.strOrNull("headers")),
+            headers = if (addresses) decodeHeaders(open(c.strOrNull("headers"))) else emptyMap(),
             xtreamId = c.strOrNull("xtream_id"),
             epgChannelId = manualEpg ?: c.strOrNull("epg_id"),
             manualEpgId = manualEpg,
@@ -313,18 +366,23 @@ open class IptvStore(private val database: IptvDatabase, private val secretBox: 
         )
     }
 
-    private fun readChannels(sql: String, args: Array<String>): List<IptvChannel> = query(sql, args) { c ->
+    private fun readChannels(sql: String, args: Array<String>, addresses: Boolean = false): List<IptvChannel> = query(sql, args) { c ->
         val out = ArrayList<IptvChannel>(c.count)
-        while (c.moveToNext()) out += channelFrom(c)
+        while (c.moveToNext()) out += channelFrom(c, addresses)
         out
     }
 
-    /** Every channel of [sourceId] in playlist order, overrides applied (also hidden ones). */
+    /**
+     * Every channel of [sourceId] in playlist order, overrides applied (also
+     * hidden ones). Lists carry no address or headers: only [channel], which
+     * playback reads, opens them.
+     */
     fun channels(sourceId: String): List<IptvChannel> =
         readChannels("$CHANNEL_SELECT WHERE c.source_id = ? ORDER BY c.sort_index", arrayOf(sourceId))
 
+    /** One channel, with the address and headers it plays from. */
     fun channel(sourceId: String, channelId: String): IptvChannel? =
-        readChannels("$CHANNEL_SELECT WHERE c.source_id = ? AND c.id = ?", arrayOf(sourceId, channelId)).firstOrNull()
+        readChannels("$CHANNEL_SELECT WHERE c.source_id = ? AND c.id = ?", arrayOf(sourceId, channelId), addresses = true).firstOrNull()
 
     /** The channels with [ids] (overrides applied), in the order of [ids]. */
     fun channelsByIds(sourceId: String, ids: List<String>): List<IptvChannel> {
@@ -678,13 +736,15 @@ open class IptvStore(private val database: IptvDatabase, private val secretBox: 
     fun beginVodImport(sourceId: String, kind: IptvGroupKind) =
         exec("DELETE FROM vod_staging WHERE source_id = ? AND kind = ?", sourceId, kind.id)
 
-    fun stageVod(sourceId: String, kind: IptvGroupKind, rows: List<IptvVodRow>) =
+    fun stageVod(sourceId: String, kind: IptvGroupKind, rows: List<IptvVodRow>) {
+        rowSeal.prepare()
         insertMany("INSERT OR REPLACE INTO vod_staging ($VOD_COLUMNS) VALUES (${marks(16)})", rows) { r ->
             listOf(
                 sourceId, kind.id, r.id, r.name, r.name.lowercase(), r.categoryId, r.poster, r.rating, r.year, r.added,
-                r.extension, r.plot, r.genre, r.sortIndex, r.url, encodeHeaders(r.headers),
+                r.extension, r.plot, r.genre, r.sortIndex, seal(r.url), seal(encodeHeaders(r.headers)),
             )
         }
+    }
 
     /** Swap the staged rows of [kind] and its [groups] in, in one transaction. */
     fun commitVodImport(sourceId: String, kind: IptvGroupKind, groups: List<IptvGroup>) = transaction {
@@ -704,7 +764,8 @@ open class IptvStore(private val database: IptvDatabase, private val secretBox: 
         commitVodImport(sourceId, kind, groups)
     }
 
-    private fun vodFrom(c: Cursor) = IptvVodRow(
+    /** Without [addresses] the stream address and headers stay sealed and are left out. */
+    private fun vodFrom(c: Cursor, addresses: Boolean) = IptvVodRow(
         sourceId = c.str("source_id"),
         kind = IptvGroupKind.parse(c.str("kind")),
         id = c.str("id"),
@@ -718,8 +779,8 @@ open class IptvStore(private val database: IptvDatabase, private val secretBox: 
         extension = c.strOrNull("ext"),
         plot = c.strOrNull("plot"),
         genre = c.strOrNull("genre"),
-        url = c.strOrNull("url"),
-        headers = decodeHeaders(c.strOrNull("headers")),
+        url = if (addresses) open(c.strOrNull("url")) else null,
+        headers = if (addresses) decodeHeaders(open(c.strOrNull("headers"))) else emptyMap(),
     )
 
     private fun vodOrder(sort: IptvVodSort, descending: Boolean): String {
@@ -765,14 +826,14 @@ open class IptvStore(private val database: IptvDatabase, private val secretBox: 
         val rows = query(
             "SELECT v.* FROM vod v WHERE $whereSql ORDER BY ${vodOrder(sort, descending)} LIMIT $limit OFFSET $offset",
             args.toTypedArray(),
-        ) { c -> buildList { while (c.moveToNext()) add(vodFrom(c)) } }
+        ) { c -> buildList { while (c.moveToNext()) add(vodFrom(c, addresses = false)) } }
         return rows to total
     }
 
     fun vodRow(sourceId: String, kind: IptvGroupKind, id: String): IptvVodRow? = query(
         "SELECT v.* FROM vod v WHERE v.source_id = ? AND v.kind = ? AND v.id = ?",
         arrayOf(sourceId, kind.id, id),
-    ) { c -> if (c.moveToFirst()) vodFrom(c) else null }
+    ) { c -> if (c.moveToFirst()) vodFrom(c, addresses = true) else null }
 
     fun vodCount(sourceId: String, kind: IptvGroupKind): Int =
         count("SELECT COUNT(*) FROM vod WHERE source_id = ? AND kind = ?", sourceId, kind.id)
@@ -988,6 +1049,14 @@ open class IptvStore(private val database: IptvDatabase, private val secretBox: 
         arrayOf(sourceId, key),
     ) { c -> if (c.moveToFirst() && !c.isNull(0)) c.getString(0) else null }
 
+    /** [putMeta] for a value that holds addresses. */
+    fun putSecretMeta(sourceId: String, key: String, value: String?) {
+        if (value != null) rowSeal.prepare()
+        putMeta(sourceId, key, seal(value))
+    }
+
+    fun secretMeta(sourceId: String, key: String): String? = open(meta(sourceId, key))
+
     /**
      * Forget everything of [sourceId]: imported data, the user's own rows and
      * the source itself. Recorded files are deleted by the caller.
@@ -1009,6 +1078,15 @@ open class IptvStore(private val database: IptvDatabase, private val secretBox: 
     companion object {
         const val BATCH = 2000
         const val MAX_RECENTS = 30
+        private const val SEAL_BATCH = 500
+        private const val ROW_KEY = "row_key"
+        private const val ROWS_SEALED = "rows_sealed"
+        private val SEALED_COLUMNS = mapOf(
+            "channels" to listOf("url", "headers", "catchup_source"),
+            "channels_staging" to listOf("url", "headers", "catchup_source"),
+            "vod" to listOf("url", "headers"),
+            "vod_staging" to listOf("url", "headers"),
+        )
 
         const val CHANNEL_COLUMNS =
             "source_id, id, name, number, sort_index, grp, logo, url, tvg_id, tvg_name, tvg_shift, catchup, catchup_days, " +

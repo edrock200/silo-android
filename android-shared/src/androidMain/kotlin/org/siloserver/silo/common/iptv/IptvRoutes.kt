@@ -26,6 +26,9 @@ object IptvRoutes {
     const val VOD_PLAYER = "iptv/vod/{$ARG_SOURCE_ID}/{$ARG_ITEM_ID}?$ARG_RESUME_MS={$ARG_RESUME_MS}"
     const val RECORDING_PLAYER = "iptv/recording/{$ARG_RECORDING_ID}"
     const val MULTIVIEW = "iptv/multiview?$ARG_SOURCE_ID={$ARG_SOURCE_ID}&$ARG_CHANNEL_ID={$ARG_CHANNEL_ID}"
+
+    /** The routes that play something: nothing else may start over them. */
+    val PLAYERS = setOf(LIVE_PLAYER, VOD_PLAYER, RECORDING_PLAYER, MULTIVIEW)
     const val SETTINGS = "iptv/settings"
     const val ADD_SOURCE = "iptv/sources/add"
     const val SOURCE_SETTINGS = "iptv/sources/{$ARG_SOURCE_ID}"

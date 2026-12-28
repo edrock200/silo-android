@@ -52,6 +52,9 @@ fun TvIptvGroupEditorScreen(sourceId: String, onClose: () -> Unit) {
     var groups by remember { mutableStateOf<List<IptvGroup>>(emptyList()) }
     var hasPin by remember { mutableStateOf(false) }
     var chosen by remember { mutableStateOf<Int?>(null) }
+    // Taking a lock off a group needs the PIN.
+    var unlocking by remember { mutableStateOf<IptvGroup?>(null) }
+    var pinError by remember { mutableStateOf<String?>(null) }
     val first = remember { FocusRequester() }
     LaunchedEffect(kind, revision) {
         groups = repository.allGroups(sourceId, kind)
@@ -119,7 +122,12 @@ fun TvIptvGroupEditorScreen(sourceId: String, onClose: () -> Unit) {
                         if (!g.locked && !hasPin) {
                             Toast.makeText(context, needPin, Toast.LENGTH_LONG).show()
                         } else {
-                            scope.launch { repository.setGroupLocked(sourceId, g.name, !g.locked) }
+                            scope.launch {
+                                if (!repository.setGroupLocked(sourceId, g.name, !g.locked)) {
+                                    pinError = null
+                                    unlocking = g
+                                }
+                            }
                         }
                     })
                 }
@@ -142,6 +150,22 @@ fun TvIptvGroupEditorScreen(sourceId: String, onClose: () -> Unit) {
                 add(TvIptvAction(stringResource(CommonR.string.fork_iptv_tv_done), onClick = close))
             },
             onDismiss = close,
+        )
+    }
+    unlocking?.let { g ->
+        val wrongPin = stringResource(CommonR.string.fork_iptv_tv_pinWrong)
+        TvTextInputDialog(
+            title = g.name,
+            label = stringResource(CommonR.string.fork_iptv_tv_pin),
+            confirmLabel = stringResource(CommonR.string.fork_iptv_tv_unlock),
+            keyboardType = KeyboardType.NumberPassword,
+            errorMessage = pinError,
+            onConfirm = { pin ->
+                scope.launch {
+                    if (repository.unlockGroupWithPin(sourceId, g.name, pin)) unlocking = null else pinError = wrongPin
+                }
+            },
+            onDismiss = { unlocking = null },
         )
     }
 }
