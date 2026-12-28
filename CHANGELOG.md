@@ -6,6 +6,31 @@ button, live AI subtitles, and an admin console. Fork builds use the upstream pu
 APKs are on the
 [`apk-builds`](https://github.com/edrock200/silo-android/tree/apk-builds) branch.
 
+## 1.2.0-hevc (build 114) — 2026-12-28
+
+Based on upstream `main` at `c8a015598` (public version 1.2.0, tester build
+`v1.2.0-beta.35`). Signed with the same key as build 46.
+
+### From upstream
+
+- Dolby Vision `.ts` files show their video instead of playing sound only;
+  the server repackages them (#1619).
+- ALAC audio in MKV files plays with correct timing (#1622).
+- TV: chosen subtitles stay on when the player recovers from a decoder error
+  (#1621).
+- Phone: the remote reaches a TV on your network while a VPN is on (#1618),
+  and shows the series poster while an episode plays (#1620).
+
+### Admin console
+
+Refreshed from silo-server `44e2fde2`:
+
+- Server Live TV: a channel's schedule can skip titles that exist only in 4K,
+  or play only those with a 4K version.
+- Item metadata: lock or unlock single fields without replacing the others.
+- Task history says when a run was stopped for reaching its time limit, and a
+  failed storage check says why.
+
 ## 1.2.0-hevc (build 113) — 2026-12-27
 
 Based on upstream `main` at `8041c26c4` (public version 1.2.0, tester build
