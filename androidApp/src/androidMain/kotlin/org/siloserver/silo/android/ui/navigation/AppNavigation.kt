@@ -1300,7 +1300,8 @@ fun AppNavigation(
                         !switcherBusy && profileCover.profile == null && navController.currentDestination?.route?.let {
                         it !in ProfileFreeRoutes &&
                             it != Route.Player.ROUTE && it != Route.AudiobookPlayer.ROUTE &&
-                            it != Route.WatchPartyLobby.ROUTE && it != Route.WatchPartyHub.ROUTE
+                            it != Route.WatchPartyLobby.ROUTE && it != Route.WatchPartyHub.ROUTE &&
+                            it !in org.siloserver.silo.common.iptv.IptvRoutes.PLAYERS // Fork: IPTV
                         // A member of a party can look at any page without leaving it.
                     } == true && watchTogetherRepository.roomSnapshot.value == null
                 },
