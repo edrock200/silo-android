@@ -169,6 +169,7 @@ import org.siloserver.silo.playback.activeSyncKey
 import org.siloserver.silo.model.subtitles.SubtitleSyncState
 import org.siloserver.silo.common.player.subtitleSyncName
 import org.siloserver.silo.playback.applyAuthoritativeSubtitleReadyTrack
+import org.siloserver.silo.playback.storedSubtitleRow
 import org.siloserver.silo.model.subtitles.SubtitleAiJob
 import org.siloserver.silo.model.subtitles.SubtitleAiJobKind
 import org.siloserver.silo.model.subtitles.SubtitleAiQuota
@@ -7352,6 +7353,8 @@ class PlayerViewModel(
             if (autoSelectSubtitleId != null) pendingAuthoritativeSubtitleDownloadId = autoSelectSubtitleId
             val readyRow = autoSelectSubtitleId?.let { id ->
                 authoritativeSubtitleReadyRows[sessionId to id]
+                    // Fork: a replan may have listed it already.
+                    ?: storedSubtitleRow(state.subtitleTracks, id)
             }
             if (readyRow != null) {
                 mobileSubtitleTransactions.updatePlaybackContext(mobileSubtitleContext(state))

@@ -81,6 +81,22 @@ internal fun IptvGroupEditorScreen(sourceId: String, onBack: () -> Unit) {
     var groups by remember(sourceId, kind) { mutableStateOf<List<IptvGroup>?>(null) }
     LaunchedEffect(sourceId, kind, revision) { groups = repository.allGroups(sourceId, kind) }
 
+    // Taking a lock off a group needs the PIN.
+    var unlocking by remember(sourceId, kind) { mutableStateOf<IptvGroup?>(null) }
+    unlocking?.let { g ->
+        IptvPinDialog(
+            title = stringResource(CommonR.string.fork_iptv_phone_unlockGroup),
+            message = g.name,
+            onDismiss = { unlocking = null },
+            onPin = { pin ->
+                scope.launch {
+                    if (repository.unlockGroupWithPin(sourceId, g.name, pin)) unlocking = null
+                    else toast(context, CommonR.string.fork_iptv_phone_wrongPin)
+                }
+            },
+        )
+    }
+
     fun reorder(index: Int, delta: Int) {
         val list = groups ?: return
         val next = GroupBarModel.move(list, index, delta)
@@ -141,8 +157,13 @@ internal fun IptvGroupEditorScreen(sourceId: String, onBack: () -> Unit) {
                                         if (!hasPin && !g.locked) {
                                             toast(context, CommonR.string.fork_iptv_phone_lockNeedsPin)
                                         } else {
-                                            groups = list.map { if (it.id == g.id) it.copy(locked = !g.locked) else it }
-                                            scope.launch { repository.setGroupLocked(sourceId, g.name, !g.locked) }
+                                            scope.launch {
+                                                if (repository.setGroupLocked(sourceId, g.name, !g.locked)) {
+                                                    groups = groups?.map { if (it.id == g.id) it.copy(locked = !g.locked) else it }
+                                                } else {
+                                                    unlocking = g
+                                                }
+                                            }
                                         }
                                     },
                                 ) {

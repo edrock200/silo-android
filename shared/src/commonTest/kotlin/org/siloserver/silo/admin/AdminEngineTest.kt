@@ -178,6 +178,15 @@ class AdminEngineTest {
         assertEquals("2026-11-08 14:03 UTC", AdminDisplay.formatValue("created_at", "2026-11-08T14:03:22Z"))
     }
 
+    @Test
+    fun aWrappedListWithSettingsBesideItIsARecord() {
+        fun page(json: String) = AdminDisplay.page(Json.parseToJsonElement(json))
+        assertEquals(1, page("""{"task_key":"scan","triggers":[{"id":1}]}""")?.items?.size)
+        assertEquals(2, page("""{"ids":["a","b"],"matching":2}""")?.items?.size)
+        assertNull(page("""{"subject":{"kind":"group"},"mode":"limited","allowances":[]}"""))
+        assertNull(page("""{"server_enabled":false,"libraries":[]}"""))
+    }
+
     private val bindingSpec = AdminSpec.parse(
         """
         {"info":{"version":"2","source":"abc123 2026-11-11"},

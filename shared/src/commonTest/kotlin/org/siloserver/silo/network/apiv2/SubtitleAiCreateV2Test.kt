@@ -79,9 +79,10 @@ class SubtitleAiCreateV2Test {
 
     @Test fun retryAfterUncertaintyAdoptsOnlyTheNewestRunningOrCompletedMatchingJob() {
         val translate = SubtitleTranslateRequest(42, "transcribe_translate", -1, targetLanguage = "en", startPosition = 0.0)
-        fun aiJob(id: Long, status: String, result: Int? = null, kind: String = "transcribe_translate", target: String = "en", source: Int = -1) =
-            SubtitleAiJob(id = id, mediaFileId = 42, kind = kind, sourceIndex = source, targetLanguage = target, status = status, resultSubtitleId = result)
-        fun lost(request: SubtitleTranslateRequest, jobs: List<SubtitleAiJob>) = SubtitleAiCreateV2Api.lostJobFor(request, jobs)
+        fun aiJob(id: Long, status: String, result: Int? = null, kind: String = "transcribe_translate", target: String = "en", source: Int = -1, created: String = "2026-12-28T10:00:30Z") =
+            SubtitleAiJob(id = id, mediaFileId = 42, kind = kind, sourceIndex = source, targetLanguage = target, status = status, resultSubtitleId = result, createdAt = created)
+        val sent = kotlin.time.Instant.parse("2026-12-28T10:00:00Z")
+        fun lost(request: SubtitleTranslateRequest, jobs: List<SubtitleAiJob>) = SubtitleAiCreateV2Api.lostJobFor(request, jobs, sent)
         assertNull(lost(translate, emptyList()))
         assertEquals(5L, lost(translate, listOf(aiJob(3, "completed", 7), aiJob(5, "running")))?.id)
         assertEquals(5L, lost(translate, listOf(aiJob(5, "queued")))?.id)
@@ -93,5 +94,7 @@ class SubtitleAiCreateV2Test {
         assertNull(lost(translate, listOf(aiJob(6, "running", target = "sl"))))
         assertNull(lost(translate, listOf(aiJob(6, "running", source = 2))))
         assertEquals(6L, lost(translate, listOf(aiJob(6, "running", target = "EN")))?.id)
+        assertNull(lost(translate, listOf(aiJob(6, "completed", 9, created = "2026-12-27T10:00:00Z"))), "finished before this request: its subtitle may be gone")
+        assertEquals(6L, lost(translate, listOf(aiJob(6, "running", created = "2026-12-28T09:00:00Z")))?.id)
     }
 }

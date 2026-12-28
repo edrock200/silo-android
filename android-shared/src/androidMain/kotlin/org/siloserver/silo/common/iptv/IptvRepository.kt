@@ -85,6 +85,11 @@ class IptvRepository(
     /** True when the profile has an enabled source with channels (or one being read for the first time): shows the Live TV tab. */
     val hasLiveTv: StateFlow<Boolean> = _hasLiveTv.asStateFlow()
 
+    private val _liveTvResolved = MutableStateFlow(false)
+
+    /** False until the active profile's sources were looked at: [hasLiveTv] says nothing yet. */
+    val liveTvResolved: StateFlow<Boolean> = _liveTvResolved.asStateFlow()
+
     private val _dataRevision = MutableStateFlow(0L)
 
     /** Bumped after every refresh, scope change or user change: screens reload on it. */
@@ -136,6 +141,7 @@ class IptvRepository(
             }
         }
         scheduler.start()
+        appScope.launch { guarded("sealing stored addresses") { withContext(io) { store.sealPlainRows() } } }
     }
 
     /** Home finished its first load: automatic refreshes may start. */
@@ -156,6 +162,7 @@ class IptvRepository(
     }
 
     private suspend fun onScope(scope: IptvScope?) {
+        _liveTvResolved.value = false
         _parentalUnlocked.value = false
         _scope.value = scope
         shownCache = null
@@ -189,6 +196,7 @@ class IptvRepository(
             scheduler.watch(list.filter { it.enabled })
         }
         recomputeHasLiveTv()
+        if (_scope.value != null) _liveTvResolved.value = true
     }
 
     private suspend fun recomputeHasLiveTv() = guarded("live tv check") {
@@ -811,13 +819,31 @@ class IptvRepository(
         bump()
     }
 
-    /** Lock or unlock a live group (by name) behind the IPTV PIN. */
-    suspend fun setGroupLocked(sourceId: String, groupName: String, locked: Boolean) {
-        val source = sourceOf(sourceId) ?: return
+    /**
+     * Lock or unlock a live group (by name) behind the IPTV PIN. False, with
+     * nothing changed, when the group would be unlocked while a PIN is set
+     * and [unlockParental] hasn't been passed: the screen asks for the PIN.
+     */
+    suspend fun setGroupLocked(sourceId: String, groupName: String, locked: Boolean): Boolean {
+        val source = sourceOf(sourceId) ?: return false
+        if (!locked && groupName in source.config.lockedGroups && !_parentalUnlocked.value && hasParentalPin()) return false
         val names = source.config.lockedGroups.toMutableList()
         if (locked && groupName !in names) names += groupName
         if (!locked) names.remove(groupName)
         updateSource(sourceId, source.config.copy(lockedGroups = names))
+        return true
+    }
+
+    /**
+     * Takes the lock off a group when [pin] is right. Other locked groups
+     * stay hidden unless they were already shown.
+     */
+    suspend fun unlockGroupWithPin(sourceId: String, groupName: String, pin: String): Boolean {
+        val wasUnlocked = _parentalUnlocked.value
+        if (!unlockParental(pin)) return false
+        val done = setGroupLocked(sourceId, groupName, false)
+        if (!wasUnlocked) lockParental()
+        return done
     }
 
     /** Every channel of a source in playlist order (hidden ones included): the channel editor. */
