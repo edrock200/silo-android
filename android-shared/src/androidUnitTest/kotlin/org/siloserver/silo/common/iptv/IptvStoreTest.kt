@@ -6,16 +6,21 @@ import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import androidx.test.core.app.ApplicationProvider
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.siloserver.silo.common.iptv.store.IptvChannelOverride
+import org.siloserver.silo.common.iptv.store.IptvDatabase
 import org.siloserver.silo.common.iptv.store.IptvEpgChannelRow
+import org.siloserver.silo.common.iptv.store.IptvStore
+import org.siloserver.silo.common.iptv.sync.IptvMetaKeys
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
 class IptvStoreTest {
-    private val store = memoryIptvStore()
+    private val database = IptvDatabase(ApplicationProvider.getApplicationContext(), null)
+    private val store = IptvStore(database, TestSecretBox())
 
     @AfterTest
     fun tearDown() = store.close()
@@ -148,5 +153,48 @@ class IptvStoreTest {
         assertNull(store.recording("r1"))
         assertNull(store.meta("s1", "k"))
         assertNotNull(store.syncRecord("s1", "playlist"))
+    }
+
+    private fun rawText(table: String): String = database.writableDatabase.rawQuery("SELECT * FROM $table", null).use { c ->
+        buildString { while (c.moveToNext()) for (i in 0 until c.columnCount) if (c.getType(i) == android.database.Cursor.FIELD_TYPE_STRING) appendLine(c.getString(i)) }
+    }
+
+    private val secretChannel = ch("a", 0).copy(
+        url = "http://x.example/live/user/pass123/1.ts",
+        headers = mapOf("Cookie" to "pass123"),
+        catchupSource = "http://x.example/pass123/{utc}",
+    )
+
+    @Test
+    fun addressesAreSealedAndOnlyOpenedForPlayback() {
+        store.replaceChannels("s1", listOf(secretChannel), emptyList())
+        store.replaceVod("s1", IptvGroupKind.MOVIE, listOf(IptvVodRow("s1", IptvGroupKind.MOVIE, "m", "Film", 0, url = "http://x.example/pass123.mkv")), emptyList())
+        store.putSecretMeta("s1", IptvMetaKeys.HEADER_EPG, "http://x.example/epg?p=pass123")
+        for (table in listOf("channels", "vod", "source_meta")) assertTrue("pass123" !in rawText(table), "$table holds an address in the clear")
+
+        val played = store.channel("s1", "a")!!
+        assertEquals(secretChannel.url, played.url)
+        assertEquals(secretChannel.headers, played.headers)
+        assertEquals(secretChannel.catchupSource, played.catchupSource)
+        assertEquals("", store.channels("s1").single().url, "lists carry no address")
+        assertEquals("http://x.example/pass123.mkv", store.vodRow("s1", IptvGroupKind.MOVIE, "m")!!.url)
+        assertEquals("http://x.example/epg?p=pass123", store.secretMeta("s1", IptvMetaKeys.HEADER_EPG))
+        // After a restart the stored row key opens them again.
+        assertEquals(secretChannel.url, IptvStore(database, TestSecretBox()).channel("s1", "a")!!.url)
+    }
+
+    @Test
+    fun addressesOfAnEarlierBuildAreSealedOnce() {
+        store.putSource(m3uSource("http://h.example", id = "s1"))
+        store.replaceChannels("s1", (0 until 1200).map { ch("c$it", it) }, emptyList())
+        val db = database.writableDatabase
+        db.execSQL("UPDATE channels SET url = 'http://x.example/pass123/' || id, headers = '{\"Cookie\":\"pass123\"}'")
+        store.putMeta("s1", IptvMetaKeys.HEADER_EPG, "http://x.example/epg?p=pass123")
+        assertEquals("http://x.example/pass123/c7", store.channel("s1", "c7")!!.url, "readable before it is sealed")
+        store.sealPlainRows()
+        assertTrue("pass123" !in rawText("channels") + rawText("source_meta"))
+        assertEquals("http://x.example/pass123/c1199", store.channel("s1", "c1199")!!.url)
+        assertEquals(mapOf("Cookie" to "pass123"), store.channel("s1", "c0")!!.headers)
+        assertEquals("http://x.example/epg?p=pass123", store.secretMeta("s1", IptvMetaKeys.HEADER_EPG))
     }
 }

@@ -224,7 +224,7 @@ class IptvSyncWorker(
             movieGroups.map { (name, index) -> IptvGroup(sourceId, IptvGroupKind.MOVIE, name, name, index) },
         )
         if (c.m3uMoviesAsVod) IptvLog.i("playlist movies=$movieCount categories=${movieGroups.size}")
-        store.putMeta(sourceId, IptvMetaKeys.HEADER_EPG, header.epgUrls.takeIf { it.isNotEmpty() }?.joinToString("\n"))
+        store.putSecretMeta(sourceId, IptvMetaKeys.HEADER_EPG, header.epgUrls.takeIf { it.isNotEmpty() }?.joinToString("\n"))
         header.epgUrls.forEach(IptvRedactor::register)
         IptvLog.i("playlist imported channels=$channelCount groups=${groups.size} guides=${header.epgUrls.size}")
         return channelCount
@@ -438,7 +438,7 @@ class IptvSyncWorker(
         val c = source.config
         if (!c.useSourceEpg) return emptyList()
         if (c.isXtream) return listOf(http.xtream(c).xmltvUrl())
-        return store.meta(source.id, IptvMetaKeys.HEADER_EPG)?.split('\n')?.map { it.trim() }?.filter { it.isNotEmpty() }
+        return store.secretMeta(source.id, IptvMetaKeys.HEADER_EPG)?.split('\n')?.map { it.trim() }?.filter { it.isNotEmpty() }
             ?: emptyList()
     }
 
