@@ -6,6 +6,21 @@ button, live AI subtitles, and an admin console. Fork builds use the upstream pu
 APKs are on the
 [`apk-builds`](https://github.com/edrock200/silo-android/tree/apk-builds) branch.
 
+## 1.2.0-hevc (build 116) — 2026-12-28
+
+Same app as build 115 (upstream `main` at `3e549e2c1`, public version 1.2.0,
+tester build `v1.2.0-beta.35`), signed with the same key as build 46.
+
+### Admin console
+
+Refreshed from silo-server `f73154db`:
+
+- Libraries lists the files that belong to a series but couldn't be matched to
+  an episode, so no season shows them, with a search.
+- Server Live TV viewers show how the channel reaches them (packaged or
+  direct), whether and why the server converts it, and how long it took to
+  start.
+
 ## 1.2.0-hevc (build 115) — 2026-12-28
 
 Based on upstream `main` at `3e549e2c1` (public version 1.2.0, tester build
