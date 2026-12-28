@@ -209,6 +209,7 @@ import org.siloserver.silo.model.subtitles.SubtitleSyncState
 import org.siloserver.silo.common.player.subtitleSyncName
 import org.siloserver.silo.playback.applyAuthoritativeSubtitleReadyTrack
 import org.siloserver.silo.model.subtitles.SubtitleAiJobKind
+import org.siloserver.silo.playback.storedSubtitleRow
 import org.siloserver.silo.model.subtitles.SubtitleAiQuota
 import org.siloserver.silo.model.subtitles.SubtitleAiStatus
 import org.siloserver.silo.model.subtitles.SubtitleDownloadRequest
@@ -8945,6 +8946,8 @@ class TvPlayerViewModel(
             if (autoSelectSubtitleId != null) pendingAuthoritativeSubtitleDownloadId = autoSelectSubtitleId
             val readyRow = autoSelectSubtitleId?.let { id ->
                 authoritativeSubtitleReadyRows[sessionId to id]
+                    // Fork: a replan may have listed it already.
+                    ?: storedSubtitleRow(state.subtitleUrls, id)
             }
             if (readyRow != null) {
                 val selected = subtitleTransactions.selectFromRefresh(
@@ -8959,17 +8962,19 @@ class TvPlayerViewModel(
                 // short wait so the session's inventory picks it up.
                 viewModelScope.launch {
                     delay(AI_SUBTITLE_READY_FALLBACK_MS)
+                    if (selectListedSubtitle(mediaFileId, autoSelectSubtitleId, source)) return@launch
+                    // A replan already under way may bring it.
+                    recoveryJob?.join()
+                    if (selectListedSubtitle(mediaFileId, autoSelectSubtitleId, source)) return@launch
                     val current = _uiState.value
-                    if (current.sessionId == sessionId &&
-                        pendingAuthoritativeSubtitleDownloadId == autoSelectSubtitleId &&
-                        authoritativeSubtitleReadyRows[sessionId to autoSelectSubtitleId] == null
-                    ) {
-                        startProtocolV3Replan(
-                            classification = "subtitle_inventory_changed",
-                            notice = "Subtitle inventory changed. Refreshing playback metadata.",
-                            state = current,
-                        )
-                    }
+                    if (current.mediaFileId != mediaFileId || pendingAuthoritativeSubtitleDownloadId != autoSelectSubtitleId) return@launch
+                    startProtocolV3Replan(
+                        classification = "subtitle_inventory_changed",
+                        notice = "Subtitle inventory changed. Refreshing playback metadata.",
+                        state = current,
+                    )
+                    recoveryJob?.join()
+                    selectListedSubtitle(mediaFileId, autoSelectSubtitleId, source)
                 }
             }
             return true
@@ -9010,6 +9015,23 @@ class TvPlayerViewModel(
             subtitleTracks = downloadedRows,
             autoSelectDownloadId = autoSelectSubtitleId,
         )
+    }
+
+    /**
+     * Fork: turns on the finished subtitle [subtitleId] once the session lists
+     * it. True when there is nothing left to do, also because the viewer chose
+     * another subtitle or file meanwhile.
+     */
+    private suspend fun selectListedSubtitle(mediaFileId: Int, subtitleId: Int, source: TvSubtitleRefreshSource): Boolean {
+        val state = _uiState.value
+        if (state.mediaFileId != mediaFileId || pendingAuthoritativeSubtitleDownloadId != subtitleId) return true
+        val row = storedSubtitleRow(state.subtitleUrls, subtitleId) ?: return false
+        updateSubtitlePlaybackContext(state)
+        if (pendingAuthoritativeSubtitleDownloadId != subtitleId) return true
+        val owner = subtitleTransactions.beginRefresh(source)
+        if (!subtitleTransactions.selectFromRefresh(owner, tvSubtitleIdentity(row))) return false
+        pendingAuthoritativeSubtitleDownloadId = null
+        return true
     }
 
     /**

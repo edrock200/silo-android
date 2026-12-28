@@ -6,6 +6,39 @@ button, live AI subtitles, and an admin console. Fork builds use the upstream pu
 APKs are on the
 [`apk-builds`](https://github.com/edrock200/silo-android/tree/apk-builds) branch.
 
+## 1.2.0-hevc (build 115) — 2026-12-28
+
+Based on upstream `main` at `3e549e2c1` (public version 1.2.0, tester build
+`v1.2.0-beta.35`). Signed with the same key as build 46. The admin spec was
+refreshed from silo-server `d8afdf21`, with no change an admin would see.
+Most of this build fixes what a review of the fork's own code found.
+
+### Live TV
+
+- Taking the lock off a locked group in the group editor asks for the IPTV PIN.
+- Stream addresses from M3U playlists are stored encrypted, like the logins.
+- TV: Live TV reopens where you left it after the app was closed in the
+  background, instead of on Home.
+- Another device can't start a Silo video over a playing channel.
+
+### AI subtitles
+
+- TV: a finished subtitle turns on even when the server's notice is missed.
+- Asking again for a subtitle you deleted makes a new one.
+
+### Admin console
+
+- Pages reload after a change instead of showing a "changed since" error.
+- Channel collections, collection channels and contents, and schedule rules
+  open with their current values.
+- Saving a collection's profiles or Live TV access is no longer refused, and
+  the access page shows its mode.
+
+### From upstream
+
+- Playback keeps going from its buffer before leaving a slow Silo Direct
+  connection (#1626).
+
 ## 1.2.0-hevc (build 114) — 2026-12-28
 
 Based on upstream `main` at `c8a015598` (public version 1.2.0, tester build
