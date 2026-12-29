@@ -2759,7 +2759,8 @@ class PlayerViewModel(
             if (sessionId != null && !sessionLifecycle.stop(expectedSessionId = sessionId)) stopStaleReadySession(sessionId)
             // Another load (the room's too) or the exit may have come first.
             if (lastLoadArgs !== args || exitPrepared.get()) return@launch
-            replayLoad(args.retrying(failed), force = false)
+            // Fork: Retry asks for it to play, also when the last load kept an earlier pause.
+            replayLoad(args.retrying(failed), force = false, preservePaused = false)
         }
     }
 
@@ -3738,7 +3739,7 @@ class PlayerViewModel(
                 queuedInvalidationReplan = queuedRequest
                 return null
             }
-            mobileSubtitleTransactions.invalidate()
+            mobileSubtitleTransactions.invalidate(keepsSession = true)
         }
         val fileId = state.versions.getOrNull(state.selectedVersionIndex)?.fileId ?: return null
         val recoveryGeneration = playbackRecoveryGeneration
@@ -7362,7 +7363,12 @@ class PlayerViewModel(
                 hearingImpaired = result.hearingImpaired,
             )
             val r = subtitlesRepository.download(request)
-            if (generation != subtitleDownloadGeneration || _uiState.value.mediaFileId != mediaFileId || _uiState.value.sessionId != sessionId) return@launch
+            if (generation != subtitleDownloadGeneration || _uiState.value.mediaFileId != mediaFileId) return@launch
+            if (_uiState.value.sessionId != sessionId) {
+                // Fork: the session was replaced meanwhile. Free the row for another try.
+                _subtitleTools.update { it.copy(downloadingKey = null) }
+                return@launch
+            }
             when (r) {
                 is ApiResult.Success -> {
                     // Follows the automatic sync the server starts for a new download.
