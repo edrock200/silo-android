@@ -2,6 +2,7 @@ package org.siloserver.silo.common.player.video
 
 import org.siloserver.silo.model.catalog.FileVersion
 import org.siloserver.silo.model.catalog.VideoTrack
+import org.siloserver.silo.model.download.DownloadCaps
 import org.siloserver.silo.model.playback.ClientCodecCapabilities
 import org.siloserver.silo.model.playback.PlaybackSourceDescriptorV3
 import kotlin.test.Test
@@ -20,6 +21,9 @@ class PlaybackContainerPolicyTest {
         assertEquals(expected, probe.forVideoSource(version))
         assertEquals(expected, probe.forVideoSource(source))
         assertEquals(expected, probe.forVideoSource(version.copy(videoTracks = listOf(VideoTrack(videoRangeType = "DOVI")))))
+        val download = DownloadCaps("exact", listOf("hevc"), listOf("aac"), containers = listOf("mp4", "ts", "mkv"))
+        assertEquals(listOf("mp4", "mkv"), download.forVideoSource(version).containers)
+        assertSame(download, download.forVideoSource(version.copy(container = "mkv")))
         assertSame(probe, probe.forVideoSource(version.copy(container = "mkv")))
         assertSame(probe, probe.forVideoSource(version.copy(container = "mp4")))
         assertSame(probe, probe.forVideoSource(version.copy(videoTracks = listOf(VideoTrack(hdrFormat = "HDR10")))))

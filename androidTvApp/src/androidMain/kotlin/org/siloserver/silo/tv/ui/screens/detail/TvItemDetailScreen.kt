@@ -2182,7 +2182,8 @@ private class TvHeroActionFocus(val play: FocusRequester) {
      */
     val target: FocusRequester
         get() = when {
-            !playbackShown && last !== watchlist && last !== rating && last !== more -> watchlist
+            !playbackShown && last !== watchlist && last !== rating && last !== more &&
+                !(last === trailer && trailerShown) -> watchlist
             last === startOver && !startOverShown -> play
             last === edition && !editionShown -> version
             last === trailer && !trailerShown -> play
