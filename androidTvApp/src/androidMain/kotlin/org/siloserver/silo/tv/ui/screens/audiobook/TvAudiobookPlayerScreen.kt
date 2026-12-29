@@ -275,6 +275,7 @@ fun TvAudiobookPlayerScreen(
                     it.currentPosition / 1000.0,
                     it.currentMediaItem?.localConfiguration?.uri?.toString(),
                     isLoaded = it.playbackState == Player.STATE_READY || it.playbackState == Player.STATE_ENDED,
+                    hasEnded = it.playbackState == Player.STATE_ENDED,
                 )
             }
             delay(250)

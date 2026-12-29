@@ -540,7 +540,7 @@ fun TvProfileForm(
                             // the enabled flag: on edit that means "leave blank
                             // to keep" the existing PIN; the Remove action is the
                             // deliberate way to turn a PIN off.
-                            val digits = text.filter(Char::isDigit).take(4)
+                            val digits = text.filter { it in '0'..'9' }.take(4)
                             callbacks.onPinChanged(digits)
                             if (digits.isNotBlank()) {
                                 callbacks.onPinToggled(true)
@@ -981,5 +981,5 @@ private fun profilePreviewTint(key: String): Color {
         Color(0xFF577B83),
         Color(0xFFA28453),
     )
-    return palette[kotlin.math.abs(key.hashCode()) % palette.size]
+    return palette[kotlin.math.abs(key.hashCode() % palette.size)]
 }

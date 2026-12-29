@@ -1321,8 +1321,10 @@ class AudiobookPlayerViewModel(
      *
      * [isLoaded] is false while the engine is still loading the audio at
      * [seconds]: right after a seek it reports the target, not a place it reached.
+     * Fork: [hasEnded] is true once it played the file to its end, which can
+     * come before the length the server measured.
      */
-    fun onPositionChanged(seconds: Double, streamUri: String?, isLoaded: Boolean) {
+    fun onPositionChanged(seconds: Double, streamUri: String?, isLoaded: Boolean, hasEnded: Boolean = false) {
         // Without the published stream (before the first start, after a failure, or
         // while another file loads) the engine is empty or still holds the one being
         // left, so its time would overwrite the position asked for.
@@ -1376,7 +1378,7 @@ class AudiobookPlayerViewModel(
         val endedPart = active?.takeIf {
             isLoaded && tl != null && !tl.isSingle && !_uiState.value.isPaused &&
                 it.durationSeconds > TRACK_END_EPSILON &&
-                sourceLocal >= it.durationSeconds - TRACK_END_EPSILON
+                (hasEnded || sourceLocal >= it.durationSeconds - TRACK_END_EPSILON)
         }
         // The timer first, and from the end of a part that is over: a chapter
         // that ends with its file stops there instead of loading the next one.
@@ -1778,8 +1780,8 @@ class AudiobookPlayerViewModel(
         // Heard, so 0 is a return to the start, not a player that hasn't loaded.
         val heard = heardPlace?.let { it.copy(positionSeconds = it.positionSeconds.coerceAtLeast(BOOK_START_SECONDS)) }
             ?: return
-        val durationSeconds = _uiState.value.durationSeconds
-        if (durationSeconds <= 0) return
+        // Fork: also for a download stored without a length, which the engine knows.
+        val durationSeconds = knownLengthSeconds() ?: return
         val run = positionRun
         if (run != null) {
             // While playing, queue about every 10 s of listening, as video does.

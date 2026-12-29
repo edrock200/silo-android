@@ -270,6 +270,9 @@ internal class MobileSubtitleTransactionAdapter(
     private var commitInFlight = false
     private var resetDuringCommit = false
 
+    /** Fork: [invalidate] left the session running for a recovery that replans it. */
+    private var keepsSessionOfCommit = false
+
     /** The viewer moved after the request being staged was built. */
     private var movedSinceStaged = false
     private var adoptionGeneration = 0L
@@ -343,6 +346,7 @@ internal class MobileSubtitleTransactionAdapter(
         if (commitInFlight) {
             resetDuringCommit = true
             queuedMutations.clear()
+            keepsSessionOfCommit = false
         }
         adoptionGeneration += 1
         contentGeneration += 1
@@ -369,6 +373,7 @@ internal class MobileSubtitleTransactionAdapter(
         if (commitInFlight) {
             resetDuringCommit = true
             queuedMutations.clear()
+            keepsSessionOfCommit = false
         }
         adoptionGeneration += 1
         refreshGeneration += 1
@@ -411,6 +416,7 @@ internal class MobileSubtitleTransactionAdapter(
                 if (commitInFlight) {
                     resetDuringCommit = true
                     queuedMutations.clear()
+                    keepsSessionOfCommit = false
                 }
                 adoptionGeneration += 1
                 contentGeneration += 1
@@ -497,10 +503,25 @@ internal class MobileSubtitleTransactionAdapter(
             pendingLocalAudioCommit = audioTrackIndex
             return
         }
-        transition = transition.copy(
-            committed = transition.committed.copy(audioTrackIndex = audioTrackIndex),
-        )
+        val before = transition.pending
+        transition = transition.withPlayersAudio(audioTrackIndex)
+        pendingLocalSelection = pendingLocalSelection?.let {
+            it.copy(proposedState = it.proposedState.withPlayersAudio(audioTrackIndex).copy(pending = transition.pending))
+        }
         publish()
+        // The request under way named the audio from before the switch, and its answer
+        // would put that back. It is discarded for this one.
+        transition.pending?.takeIf { it.generation != before?.generation }?.let(stagedRequests::trySend)
+    }
+
+    /** Fork: this state with the audio now playing, also in a change on its way that did not pick another. */
+    private fun SubtitleTransitionState.withPlayersAudio(audioTrackIndex: Int): SubtitleTransitionState {
+        val updated = copy(committed = committed.copy(audioTrackIndex = audioTrackIndex))
+        val waiting = pending?.takeIf { !it.audioPreferenceSpecified && it.audioTrackIndex != audioTrackIndex } ?: return updated
+        return updated.copy(
+            pending = waiting.copy(audioTrackIndex = audioTrackIndex, generation = nextGeneration),
+            nextGeneration = nextGeneration + 1,
+        )
     }
 
     /** Applied once an in-flight commit finishes; see [commitLocallyAppliedAudio]. */
@@ -514,14 +535,21 @@ internal class MobileSubtitleTransactionAdapter(
         )
     }
 
-    fun invalidate() {
+    /**
+     * [keepsSession]: the playing session goes on, replanned by a recovery. A
+     * commit under way on it must then not stop it when it is dropped.
+     */
+    fun invalidate(keepsSession: Boolean = false) {
         adoptionGeneration += 1
         contentGeneration += 1
         refreshGeneration += 1
         subtitleIntentGeneration += 1
         invalidateLocalMount()
         queuedMutations.clear()
-        if (commitInFlight) resetDuringCommit = true
+        if (commitInFlight) {
+            resetDuringCommit = true
+            keepsSessionOfCommit = keepsSession
+        }
         transition = reduceSubtitleTransition(
             transition,
             SubtitleContentReset(transition.committed.identity),
@@ -995,6 +1023,11 @@ internal class MobileSubtitleTransactionAdapter(
         refreshGeneration += 1
         failureMessage = null
         commitInFlight = false
+        // The adopted plan plays the audio from before a switch made meanwhile: ask for that one.
+        pendingLocalAudioCommit?.takeIf { it != transition.committed.audioTrackIndex }?.let { switched ->
+            pendingLocalAudioCommit = null
+            if (queuedMutations.none { it is UpdateAudioPreference }) queuedMutations += UpdateAudioPreference(switched)
+        }
         drainPendingLocalAudioCommit()
         resetDuringCommit = false
         if (queuedMutations.isEmpty()) {
@@ -1018,6 +1051,7 @@ internal class MobileSubtitleTransactionAdapter(
     }
 
     private fun finishSupersededAdoption() {
+        keepsSessionOfCommit = false
         commitInFlight = false
         drainPendingLocalAudioCommit()
         resetDuringCommit = false
@@ -1025,6 +1059,7 @@ internal class MobileSubtitleTransactionAdapter(
     }
 
     private suspend fun abandonCommittedPlayback(playback: MobileSubtitleCommittedPlayback) {
+        if (keepsSessionOfCommit && playback.sessionId == context?.sessionId) return
         withContext(NonCancellable) {
             try {
                 stagedPort.abandonCommitted(playback)
@@ -1055,6 +1090,7 @@ internal class MobileSubtitleTransactionAdapter(
 
     private fun finishFailedCommit(generation: Long, message: String) {
         resetDuringCommit = false
+        keepsSessionOfCommit = false
         if (queuedMutations.isEmpty()) {
             fail(generation, message)
             return

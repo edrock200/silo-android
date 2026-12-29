@@ -4128,7 +4128,8 @@ private fun TvPlayerNextUpOverlay(
     val hasMessage = startFailure != null || earlyEnd != null
     val primaryFocus = remember { FocusRequester() }
     var upNextHasFocus by remember { mutableStateOf(false) }
-    LaunchedEffect(nextEpisode?.contentId, videoEnded) {
+    // Fork: also when a message replaces the controls, which may take the focused one away.
+    LaunchedEffect(nextEpisode?.contentId, videoEnded, hasMessage) {
         requestFocusUntilObserved(
             maxAttempts = TvContentInitialFocusMaxAttempts,
             awaitAttempt = { withFrameNanos { } },

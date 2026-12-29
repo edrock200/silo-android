@@ -426,6 +426,8 @@ class TvSettingsViewModel(
     private fun applyResolved(
         snapshot: ProfileSettingsController.Snapshot?,
         edited: String,
+        // Fork: only the edited field, so an answer can't undo a newer edit of another.
+        resolved: UiState.(ProfileSettingsController.Snapshot) -> UiState,
         fieldOf: (ProfileSettingsController.Snapshot) -> String,
     ) {
         if (snapshot == null) return
@@ -440,11 +442,7 @@ class TvSettingsViewModel(
             return
         }
         _uiState.update { state ->
-            state.copy(
-                subtitleMode = SubtitleMode.fromWire(snapshot.subtitleMode),
-                subtitleLanguage = snapshot.subtitleLanguage,
-                metadataLanguage = snapshot.metadataLanguage,
-                showForcedSubtitles = snapshot.showForcedSubtitles,
+            state.resolved(snapshot).copy(
                 audioLanguageSuggestions = snapshot.audioLanguageSuggestions,
                 subtitleLanguageSuggestions = snapshot.subtitleLanguageSuggestions,
                 metadataLanguageSuggestions = snapshot.metadataLanguageSuggestions,
@@ -745,7 +743,7 @@ class TvSettingsViewModel(
                     if (it.subtitleMode == value) it.copy(subtitleMode = previous) else it
                 }
             } else {
-                applyResolved(result.snapshot, edited = value.wireValue) { it.subtitleMode }
+                applyResolved(result.snapshot, edited = value.wireValue, resolved = { copy(subtitleMode = SubtitleMode.fromWire(it.subtitleMode)) }) { it.subtitleMode }
             }
         }
     }
@@ -761,7 +759,7 @@ class TvSettingsViewModel(
                     if (current.metadataLanguage == value) current.copy(metadataLanguage = previous) else current
                 }
             } else {
-                applyResolved(result.snapshot, edited = value) { it.metadataLanguage }
+                applyResolved(result.snapshot, edited = value, resolved = { copy(metadataLanguage = it.metadataLanguage) }) { it.metadataLanguage }
             }
         }
     }
@@ -777,7 +775,7 @@ class TvSettingsViewModel(
                     if (it.subtitleLanguage == value) it.copy(subtitleLanguage = previous) else it
                 }
             } else {
-                applyResolved(result.snapshot, edited = value) { it.subtitleLanguage }
+                applyResolved(result.snapshot, edited = value, resolved = { copy(subtitleLanguage = it.subtitleLanguage) }) { it.subtitleLanguage }
             }
         }
     }
@@ -802,7 +800,7 @@ class TvSettingsViewModel(
                     if (it.showForcedSubtitles == enabled) it.copy(showForcedSubtitles = previous) else it
                 }
             } else {
-                applyResolved(result.snapshot, edited = enabled.toString()) {
+                applyResolved(result.snapshot, edited = enabled.toString(), resolved = { copy(showForcedSubtitles = it.showForcedSubtitles) }) {
                     it.showForcedSubtitles.toString()
                 }
             }
