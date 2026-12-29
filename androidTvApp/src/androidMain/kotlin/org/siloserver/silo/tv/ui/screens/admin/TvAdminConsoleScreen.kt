@@ -487,6 +487,10 @@ private fun RunContent(
             }
         }
         if (run.isList) {
+            run.listExtras?.let { extras ->
+                recordRows(extras) { title, value -> vm.openNested(title, value) }
+                section("Items")
+            }
             if (run.items.isEmpty()) item { Footnote("Nothing here.") }
             itemsIndexed(run.items) { _, item ->
                 TvRow(AdminDisplay.title(item), AdminDisplay.subtitle(item)) { vm.openItem(run.id, item) }

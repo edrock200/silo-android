@@ -295,4 +295,35 @@ class IptvSyncTest {
         assertNull(store.meta(source.id, IptvRefreshScheduler.INTERRUPTED_KEY))
         assertNull(store.meta(source.id, IptvRefreshScheduler.RUNNING_SINCE_KEY))
     }
+
+    @Test
+    fun aRefreshAskedForWithNewSettingsFollowsTheOneUnderWay(): Unit = runBlocking {
+        val source = m3uSource(server.base)
+        store.putSource(source)
+        val scheduler = IptvRefreshScheduler(store, http, scope, nowMs = { server.nowMs }, startDelayMs = 3_600_000)
+        val changed = source.copy(config = source.config.copy(epgFutureDays = source.config.epgFutureDays + 1))
+        val first = scheduler.refreshAsync(source, IptvRefreshKind.GUIDE_AND_VOD)
+        val second = scheduler.refreshAsync(changed, IptvRefreshKind.ALL)
+        assertTrue(first !== second)
+        assertTrue(second === scheduler.refreshAsync(changed, IptvRefreshKind.PLAYLIST), "one waits per source")
+        first.await()
+        assertNull(second.await())
+        assertEquals(6, store.channelCount(source.id), "the playlist was read by the second")
+        assertTrue(!scheduler.isRunning(source.id))
+    }
+
+    @Test
+    fun aSourceRemovedDuringItsRefreshLeavesNothing(): Unit = runBlocking {
+        val source = m3uSource(server.base)
+        store.putSource(source)
+        val scheduler = IptvRefreshScheduler(store, http, scope, nowMs = { server.nowMs }, startDelayMs = 3_600_000)
+        val refresh = scheduler.refreshAsync(source, IptvRefreshKind.ALL)
+        scheduler.forget(source.id)
+        store.deleteSource(source.id)
+        refresh.await()
+        assertEquals(0, store.channelCount(source.id))
+        assertEquals(0, store.programmeCount(source.id))
+        assertNull(store.syncRecord(source.id, IptvSyncWorker.PLAYLIST_KIND).lastSuccessMs)
+        assertTrue(!scheduler.isRunning(source.id))
+    }
 }

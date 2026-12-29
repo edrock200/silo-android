@@ -212,13 +212,13 @@ class IptvRecorder(
             // must not be written back after the rows are gone.
             if (r.id in deleted) continue
             when (r.state) {
-                IptvRecordingState.RECORDING -> if (!active.containsKey(r.id) && stillStored(r.id)) {
+                IptvRecordingState.RECORDING -> if (!active.containsKey(r.id) && isStill(r)) {
                     put(r.copy(state = IptvRecordingState.FAILED, error = ERROR_INTERRUPTED))
                     interrupted++
                 }
                 IptvRecordingState.SCHEDULED -> when {
                     active.containsKey(r.id) -> Unit
-                    r.stopSec <= now -> if (stillStored(r.id)) {
+                    r.stopSec <= now -> if (isStill(r)) {
                         put(r.copy(state = IptvRecordingState.FAILED, error = ERROR_MISSED))
                         missed++
                     }
@@ -255,8 +255,8 @@ class IptvRecorder(
 
     private suspend fun put(row: IptvRecording) = repository.putRecording(row)
 
-    /** The row still exists (a source removal may have deleted it since [sync] read it). */
-    private suspend fun stillStored(id: String): Boolean = withContext(io) { store.recording(id) } != null
+    /** The row is as [sync] read it: not deleted with its source, nor finished by its recording meanwhile. */
+    private suspend fun isStill(r: IptvRecording): Boolean = withContext(io) { store.recording(r.id) }?.state == r.state
 
     fun isRecording(recordingId: String): Boolean = active.containsKey(recordingId)
 

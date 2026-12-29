@@ -76,7 +76,10 @@ internal fun IptvSettingsScreen(onBack: () -> Unit, onNavigate: (String) -> Unit
     val sources by repository.sources.collectAsState()
     val unlocked by repository.parentalUnlocked.collectAsState()
     val revision by repository.dataRevision.collectAsState()
-    val hasPin by produceState(false, revision) { value = repository.hasParentalPin() }
+    // Null until it is known, so that a stored PIN is never offered as new.
+    val storedPin by produceState<Boolean?>(null, revision) { value = repository.hasParentalPin() }
+    val hasPin = storedPin == true
+    var currentPin by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
     var reorder by rememberSaveable { mutableStateOf(false) }
@@ -125,7 +128,14 @@ internal fun IptvSettingsScreen(onBack: () -> Unit, onNavigate: (String) -> Unit
                 SettingsNavigationRow(
                     label = stringResource(CommonR.string.fork_iptv_phone_pinTitle),
                     value = stringResource(if (hasPin) CommonR.string.fork_iptv_phone_pinSet else CommonR.string.fork_iptv_phone_pinNotSet),
-                    onClick = { pinFlow = if (hasPin) PinFlow.VerifyForChange else PinFlow.New },
+                    onClick = {
+                        currentPin = null
+                        pinFlow = when (storedPin) {
+                            true -> PinFlow.VerifyForChange
+                            false -> PinFlow.New
+                            null -> null
+                        }
+                    },
                 )
                 if (hasPin) {
                     SettingsNavigationRow(
@@ -164,7 +174,7 @@ internal fun IptvSettingsScreen(onBack: () -> Unit, onNavigate: (String) -> Unit
             onDismiss = { pinFlow = null },
             onPin = { pin ->
                 scope.launch {
-                    if (!repository.setParentalPin(pin)) {
+                    if (!repository.setParentalPin(pin, currentPin)) {
                         toast(context, CommonR.string.fork_iptv_ui_error_pinNotSaved)
                         return@launch
                     }
@@ -178,20 +188,19 @@ internal fun IptvSettingsScreen(onBack: () -> Unit, onNavigate: (String) -> Unit
             onDismiss = { pinFlow = null },
             onPin = { pin ->
                 scope.launch {
-                    val wasUnlocked = repository.parentalUnlocked.value
-                    if (!repository.unlockParental(pin)) {
+                    if (!repository.isParentalPin(pin)) {
                         toast(context, CommonR.string.fork_iptv_phone_wrongPin)
                         return@launch
                     }
-                    if (!wasUnlocked) repository.lockParental()
                     if (flow == PinFlow.VerifyForRemove) {
-                        if (!repository.setParentalPin(null)) {
+                        if (!repository.setParentalPin(null, pin)) {
                             toast(context, CommonR.string.fork_iptv_ui_error_pinNotSaved)
                             return@launch
                         }
                         pinFlow = null
                         toast(context, CommonR.string.fork_iptv_phone_pinRemoved)
                     } else {
+                        currentPin = pin
                         pinFlow = PinFlow.New
                     }
                 }

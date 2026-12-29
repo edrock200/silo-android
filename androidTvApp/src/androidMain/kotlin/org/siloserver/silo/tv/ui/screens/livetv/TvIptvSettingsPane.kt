@@ -47,8 +47,11 @@ internal fun TvIptvSettingsPane(firstFocusRequester: FocusRequester) {
     val unlocked by repository.parentalUnlocked.collectAsState()
     val revision by repository.dataRevision.collectAsState()
     val scope = rememberCoroutineScope()
-    var hasPin by remember { mutableStateOf(false) }
-    LaunchedEffect(revision) { hasPin = repository.hasParentalPin() }
+    // Null until it is known, so that a stored PIN is never offered as new.
+    var storedPin by remember { mutableStateOf<Boolean?>(null) }
+    val hasPin = storedPin == true
+    var currentPin by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(revision) { storedPin = repository.hasParentalPin() }
     var chosen by remember { mutableStateOf<IptvSource?>(null) }
     var pinDialog by remember { mutableStateOf<PinStep?>(null) }
     var pinError by remember { mutableStateOf<String?>(null) }
@@ -86,7 +89,12 @@ internal fun TvIptvSettingsPane(firstFocusRequester: FocusRequester) {
                     value = stringResource(if (hasPin) CommonR.string.fork_iptv_tv_pinSet else CommonR.string.fork_iptv_tv_pinNotSet),
                     onClick = {
                         pinError = null
-                        if (hasPin) pinMenu = true else pinDialog = PinStep.New
+                        currentPin = null
+                        when (storedPin) {
+                            true -> pinMenu = true
+                            false -> pinDialog = PinStep.New
+                            null -> Unit
+                        }
                     },
                 )
                 SettingsToggleRow(
@@ -158,7 +166,6 @@ internal fun TvIptvSettingsPane(firstFocusRequester: FocusRequester) {
         val wrong = stringResource(CommonR.string.fork_iptv_tv_pinWrong)
         val tooShort = stringResource(CommonR.string.fork_iptv_tv_pinTooShort)
         val notSaved = stringResource(CommonR.string.fork_iptv_ui_error_pinNotSaved)
-        val wasUnlocked = remember(step) { unlocked }
         TvTextInputDialog(
             title = stringResource(
                 when (step) {
@@ -176,24 +183,23 @@ internal fun TvIptvSettingsPane(firstFocusRequester: FocusRequester) {
                     when (step) {
                         PinStep.New -> if (pin.length < 4) {
                             pinError = tooShort
-                        } else if (repository.setParentalPin(pin)) {
-                            hasPin = true
+                        } else if (repository.setParentalPin(pin, currentPin)) {
+                            storedPin = true
                             close()
                         } else {
                             pinError = notSaved
                         }
                         PinStep.Unlock -> if (repository.unlockParental(pin)) close() else pinError = wrong
-                        PinStep.CheckForChange -> if (repository.unlockParental(pin)) {
-                            // Checking the PIN must not leave locked groups showing.
-                            if (!wasUnlocked) repository.lockParental()
+                        PinStep.CheckForChange -> if (repository.isParentalPin(pin)) {
+                            currentPin = pin
                             pinError = null
                             pinDialog = PinStep.New
                         } else {
                             pinError = wrong
                         }
-                        PinStep.CheckForRemove -> if (repository.unlockParental(pin)) {
-                            if (repository.setParentalPin(null)) {
-                                hasPin = false
+                        PinStep.CheckForRemove -> if (repository.isParentalPin(pin)) {
+                            if (repository.setParentalPin(null, pin)) {
+                                storedPin = false
                                 close()
                             } else {
                                 pinError = notSaved

@@ -338,4 +338,36 @@ class IptvRepositoryTest {
         assertEquals(emptyList(), locked())
         assertFalse(repo.parentalUnlocked.value, "other locked groups stay hidden")
     }
+
+    @Test
+    fun aStoredPinIsOnlyReplacedOrRemovedWithIt(): Unit = runBlocking {
+        assertTrue(repo.setParentalPin("1234"))
+        assertFalse(repo.setParentalPin("9999"), "a screen that hasn't noticed the PIN yet")
+        assertFalse(repo.setParentalPin("9999", current = "0000"))
+        assertFalse(repo.setParentalPin(null))
+        assertTrue(repo.isParentalPin("1234"))
+        assertFalse(repo.parentalUnlocked.value, "checking shows nothing")
+        assertTrue(repo.setParentalPin("5678", current = "1234"))
+        assertTrue(repo.setParentalPin(null, current = "5678"))
+        assertFalse(repo.hasParentalPin())
+    }
+
+    @Test
+    fun anEpisodeWithTheProviderDownFailsInsteadOfThrowing(): Unit = runBlocking {
+        val source = add(xtreamConfig())
+        val episode = (repo.episodes(source.id, "s3001") as IptvResult.Ok).value.first().itemId
+        repo.refreshAndWait(source.id) // forgets the details
+        server.failEverything = true
+        assertTrue(repo.vodStream(source.id, episode) is IptvResult.Failed)
+    }
+
+    @Test
+    fun aFavouriteKeepsTheChannelListAndAChangeToItDoesNot(): Unit = runBlocking {
+        val source = add(m3uConfig())
+        val before = repo.shownChannels()
+        repo.toggleFavorite(before.first().ref)
+        assertTrue(repo.shownChannels() === before)
+        repo.setGroupHidden(source.id, IptvGroupKind.LIVE, "Sport", true)
+        assertEquals(3, repo.shownChannels().size)
+    }
 }

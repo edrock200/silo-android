@@ -1,7 +1,7 @@
 package org.siloserver.silo.common.iptv.store
 
-import java.security.GeneralSecurityException
 import java.security.SecureRandom
+import javax.crypto.BadPaddingException
 import javax.crypto.Cipher
 import javax.crypto.spec.GCMParameterSpec
 import javax.crypto.spec.SecretKeySpec
@@ -36,10 +36,10 @@ internal class IptvRowSeal(
         val stored = loadKey()?.let { sealed ->
             try {
                 box.decrypt(sealed)
-            } catch (_: GeneralSecurityException) {
-                // The Keystore key is gone for good only when it answers but
-                // the tag doesn't fit; anything else may work next time.
-                if (canSeal()) null else throw IllegalStateException("the row key could not be opened")
+            } catch (_: BadPaddingException) {
+                // The tag doesn't fit: the Keystore key it was sealed with is gone
+                // for good. Any other failure may pass, and must not cost the key.
+                null
             }
         }?.takeIf { it.size == KEY_BYTES }
         val bytes = stored ?: ByteArray(KEY_BYTES).also {
@@ -47,13 +47,6 @@ internal class IptvRowSeal(
             saveKey(box.encrypt(it))
         }
         key = SecretKeySpec(bytes, "AES")
-    }
-
-    private fun canSeal(): Boolean = try {
-        val probe = byteArrayOf(1, 2, 3)
-        box.decrypt(box.encrypt(probe)).contentEquals(probe)
-    } catch (_: Exception) {
-        false
     }
 
     @Synchronized

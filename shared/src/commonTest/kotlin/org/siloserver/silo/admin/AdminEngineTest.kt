@@ -259,4 +259,12 @@ class AdminEngineTest {
         assertTrue(op("PATCH", "users/{id}").needsIfMatch)
         assertEquals("Update user", op("PATCH", "users/{id}").title)
     }
+
+    @Test
+    fun whatAListAnswerSaysBesideItsItemsIsKept() {
+        fun extras(json: String) = AdminDisplay.listExtras(Json.parseToJsonElement(json))?.keys
+        assertEquals(setOf("warnings", "enabled"), extras("""{"items":[],"page":{},"total":3,"warnings":["old"],"enabled":false}"""))
+        assertNull(extras("""{"items":[],"page":{"has_more":false},"total":3}"""))
+        assertNull(extras("""{"mode":"limited","allowances":[]}"""), "a record, not a list")
+    }
 }

@@ -3,6 +3,7 @@ package org.siloserver.silo.common.iptv.player
 import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -128,9 +129,16 @@ class IptvVodPlayerViewModel(
         promptDismissed = false
         _state.value = IptvVodUiState(loading = true, isRecording = target is IptvVodTarget.Recording)
         viewModelScope.launch {
-            when (target) {
-                is IptvVodTarget.Recording -> openRecording(target)
-                is IptvVodTarget.Item -> openItem(target)
+            try {
+                when (target) {
+                    is IptvVodTarget.Recording -> openRecording(target)
+                    is IptvVodTarget.Item -> openItem(target)
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                IptvLog.w("vod not opened (${e.javaClass.simpleName})")
+                _state.update { it.copy(loading = false, failed = true, error = IptvError.Unknown(e.javaClass.simpleName)) }
             }
         }
     }

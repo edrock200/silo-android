@@ -133,7 +133,7 @@ class IptvRepository(
         appScope.launch {
             scheduler.events.collect { event ->
                 if (!event.running) {
-                    shownCache = null
+                    dropShown()
                     detailCache.clear()
                     bump()
                 }
@@ -165,7 +165,7 @@ class IptvRepository(
         _liveTvResolved.value = false
         _parentalUnlocked.value = false
         _scope.value = scope
-        shownCache = null
+        dropShown()
         detailCache.clear()
         reloadSources()
         bump()
@@ -200,9 +200,14 @@ class IptvRepository(
     }
 
     private suspend fun recomputeHasLiveTv() = guarded("live tv check") {
-        val enabled = _sources.value.filter { it.enabled }
-        val has = withContext(io) { enabled.any { store.channelCount(it.id) > 0 || scheduler.isRunning(it.id) } }
-        _hasLiveTv.value = has
+        while (true) {
+            val sources = _sources.value
+            val has = withContext(io) { sources.any { it.enabled && (store.channelCount(it.id) > 0 || scheduler.isRunning(it.id)) } }
+            // A profile switch meanwhile: this answers for the profile before.
+            if (_sources.value !== sources) continue
+            _hasLiveTv.value = has
+            break
+        }
     }
 
     private fun enabledSources(): List<IptvSource> = _sources.value.filter { it.enabled }
@@ -296,7 +301,7 @@ class IptvRepository(
             a.xtreamServer != b.xtreamServer || a.xtreamUsername != b.xtreamUsername || a.xtreamPassword != b.xtreamPassword ||
             a.epgUrls != b.epgUrls || a.useSourceEpg != b.useSourceEpg || a.includeVod != b.includeVod ||
             a.m3uMoviesAsVod != b.m3uMoviesAsVod || a.epgPastDays != b.epgPastDays || a.epgFutureDays != b.epgFutureDays
-        shownCache = null
+        dropShown()
         detailCache.clear()
         reloadSources()
         bump()
@@ -311,6 +316,8 @@ class IptvRepository(
     suspend fun removeSource(sourceId: String) {
         val source = sourceOf(sourceId) ?: withContext(io) { store.source(sourceId) } ?: return
         beforeRemoveSource?.let { hook -> runCatching { hook(sourceId) } }
+        // Before the rows go, so that a refresh under way cannot bring some back.
+        scheduler.forget(sourceId)
         withContext(io) {
             for (path in store.recordingPaths(sourceId)) runCatching { File(path).delete() }
             store.deleteSource(sourceId)
@@ -321,9 +328,8 @@ class IptvRepository(
                 }
             }
         }
-        scheduler.forget(sourceId)
         fallback.forget(sourceId)
-        shownCache = null
+        dropShown()
         reloadSources()
         bump()
         // The last source of the device (any profile) gone: no more background refreshes.
@@ -333,7 +339,7 @@ class IptvRepository(
 
     suspend fun setEnabled(sourceId: String, enabled: Boolean) {
         withContext(io) { store.setSourceEnabled(sourceId, enabled) }
-        shownCache = null
+        dropShown()
         reloadSources()
         bump()
     }
@@ -341,7 +347,7 @@ class IptvRepository(
     /** Store the user's order of the profile's sources. */
     suspend fun reorderSources(sourceIds: List<String>) {
         withContext(io) { store.setSourceOrder(sourceIds) }
-        shownCache = null
+        dropShown()
         reloadSources()
         bump()
     }
@@ -423,13 +429,24 @@ class IptvRepository(
     /**
      * The channels shown, numbered: hidden channels, hidden groups and (while
      * locked) the parental groups left out; sources in the user's order,
-     * groups in their order, playlist order inside. Cached per data and
-     * parental revision.
+     * groups in their order, playlist order inside. Cached until one of
+     * those changes.
      */
     suspend fun shownChannels(): List<IptvShownChannel> = shownCacheNow().channels
 
+    /** Counts the changes that can alter the list; others (a favourite, a reminder) keep it. */
+    private val listRevision = java.util.concurrent.atomic.AtomicLong()
+
+    /** The shown list is out of date. A build under way keeps its old key, so its result is not used either. */
+    private fun dropShown() {
+        listRevision.incrementAndGet()
+        shownCache = null
+    }
+
+    private fun shownKey() = "${_scope.value?.key}:${listRevision.get()}:${_parentalUnlocked.value}:${_sources.value.hashCode()}"
+
     private suspend fun shownCacheNow(): ShownCache {
-        val key = "${_scope.value?.key}:${_dataRevision.value}:${_parentalUnlocked.value}:${_sources.value.hashCode()}"
+        val key = shownKey()
         shownCache?.takeIf { it.key == key }?.let { return it }
         return shownLock.withLock {
             shownCache?.takeIf { it.key == key }?.let { return@withLock it }
@@ -459,7 +476,7 @@ class IptvRepository(
 
     /** The shown list if already built (never builds it). */
     private fun warm(): ShownCache? {
-        val key = "${_scope.value?.key}:${_dataRevision.value}:${_parentalUnlocked.value}:${_sources.value.hashCode()}"
+        val key = shownKey()
         return shownCache?.takeIf { it.key == key }
     }
 
@@ -779,7 +796,10 @@ class IptvRepository(
             }
             is IptvItemId.Episode -> {
                 if (!c.isXtream) return@withContext IptvResult.Failed(IptvError.Invalid("not xtream"))
-                val data = seriesData(source, parsed.seriesId)
+                val data = when (val r = providerCall { seriesData(source, parsed.seriesId) }) {
+                    is IptvResult.Failed -> return@withContext r
+                    is IptvResult.Ok -> r.value
+                }
                 val row = episodesBySeason(data).values.flatten().firstOrNull { xtreamString(it["id"]) == parsed.episodeId }
                 val ext = xtreamString(row?.get("container_extension")) ?: "mp4"
                 IptvResult.Ok(IptvStreamRequest(http.xtream(c).seriesUrl(parsed.episodeId, ext), c.streamHeaders(), isLive = false))
@@ -809,13 +829,13 @@ class IptvRepository(
 
     suspend fun setGroupHidden(sourceId: String, kind: IptvGroupKind, groupId: String, hidden: Boolean) {
         withContext(io) { store.setGroupHidden(sourceId, kind, groupId, hidden) }
-        shownCache = null
+        dropShown()
         bump()
     }
 
     suspend fun setGroupOrder(sourceId: String, kind: IptvGroupKind, orderedGroupIds: List<String>) {
         withContext(io) { store.setGroupOrder(sourceId, kind, orderedGroupIds) }
-        shownCache = null
+        dropShown()
         bump()
     }
 
@@ -830,8 +850,7 @@ class IptvRepository(
         val names = source.config.lockedGroups.toMutableList()
         if (locked && groupName !in names) names += groupName
         if (!locked) names.remove(groupName)
-        updateSource(sourceId, source.config.copy(lockedGroups = names))
-        return true
+        return updateSource(sourceId, source.config.copy(lockedGroups = names)) is IptvResult.Ok
     }
 
     /**
@@ -841,9 +860,12 @@ class IptvRepository(
     suspend fun unlockGroupWithPin(sourceId: String, groupName: String, pin: String): Boolean {
         val wasUnlocked = _parentalUnlocked.value
         if (!unlockParental(pin)) return false
-        val done = setGroupLocked(sourceId, groupName, false)
-        if (!wasUnlocked) lockParental()
-        return done
+        return try {
+            setGroupLocked(sourceId, groupName, false)
+        } finally {
+            // Also when the screen is left meanwhile.
+            if (!wasUnlocked) lockParental()
+        }
     }
 
     /** Every channel of a source in playlist order (hidden ones included): the channel editor. */
@@ -855,7 +877,7 @@ class IptvRepository(
     /** Save the user's changes to a channel (hide, rename, number, guide id, shift). */
     suspend fun setChannelOverride(sourceId: String, channelId: String, override: IptvChannelOverride) {
         withContext(io) { store.setChannelOverride(sourceId, channelId, override) }
-        shownCache = null
+        dropShown()
         bump()
     }
 
@@ -880,11 +902,13 @@ class IptvRepository(
 
     /**
      * Set (or with null, remove) the profile's IPTV PIN (stored as a salted
-     * PBKDF2 hash, encrypted). False when it could not be stored (the screen
-     * says so; nothing changed).
+     * PBKDF2 hash, encrypted). A stored PIN is only replaced or removed with
+     * [current], whatever the screen believed. False when that is wrong or
+     * the PIN could not be stored (the screen says so; nothing changed).
      */
-    suspend fun setParentalPin(pin: String?): Boolean {
+    suspend fun setParentalPin(pin: String?, current: String? = null): Boolean {
         val scope = _scope.value ?: return false
+        if (hasParentalPin() && !(current != null && isParentalPin(current))) return false
         storeFailure("PIN not saved") {
             withContext(io) { store.putScopeSecret(scope.key, PIN_KEY, pin?.let { PinHash.hash(it).toByteArray() }) }
         }?.let { return false }
@@ -897,6 +921,17 @@ class IptvRepository(
      * wrong one, or when the stored PIN cannot be read (logged; locked groups stay hidden).
      */
     suspend fun unlockParental(pin: String): Boolean {
+        val ok = isParentalPin(pin)
+        if (ok && !_parentalUnlocked.value) {
+            _parentalUnlocked.value = true
+            dropShown()
+            bump()
+        }
+        return ok
+    }
+
+    /** Whether [pin] is the stored PIN; shows nothing. */
+    suspend fun isParentalPin(pin: String): Boolean {
         val scope = _scope.value ?: return false
         val stored = try {
             withContext(io) { store.scopeSecret(scope.key, PIN_KEY) }?.toString(Charsets.UTF_8)
@@ -906,19 +941,13 @@ class IptvRepository(
             IptvLog.w("PIN not read (${IptvRedactor.describe(e)})")
             null
         } ?: return false
-        val ok = withContext(Dispatchers.Default) { PinHash.verify(pin, stored) }
-        if (ok && !_parentalUnlocked.value) {
-            _parentalUnlocked.value = true
-            shownCache = null
-            bump()
-        }
-        return ok
+        return withContext(Dispatchers.Default) { PinHash.verify(pin, stored) }
     }
 
     fun lockParental() {
         if (!_parentalUnlocked.value) return
         _parentalUnlocked.value = false
-        shownCache = null
+        dropShown()
         bump()
     }
 

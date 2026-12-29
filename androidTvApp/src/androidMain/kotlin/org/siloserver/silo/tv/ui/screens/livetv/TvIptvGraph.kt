@@ -57,6 +57,12 @@ fun NavGraphBuilder.tvIptvGraph(navController: NavHostController) {
     }
 }
 
+/** Opens an IPTV [route]. A live player already open is replaced: it plays the channel it was started with. */
+private fun NavHostController.openIptv(route: String) = navigate(route) {
+    launchSingleTop = true
+    if (currentDestination?.route == IptvRoutes.LIVE_PLAYER) popUpTo(IptvRoutes.LIVE_PLAYER) { inclusive = true }
+}
+
 /**
  * App-root IPTV hooks (one call in `TvAppNavigation`): navigates the routes
  * the shell's IPTV screens ask for ([TvIptvNav]) and shows due reminders
@@ -67,7 +73,7 @@ fun TvIptvAppHost(navController: NavHostController) {
     val repository: IptvRepository = koinInject()
     LaunchedEffect(navController) {
         TvIptvNav.requests.collect { route ->
-            runCatching { navController.navigate(route) { launchSingleTop = true } }
+            runCatching { navController.openIptv(route) }
         }
     }
     var due by remember { mutableStateOf<IptvReminder?>(null) }
@@ -87,7 +93,7 @@ fun TvIptvAppHost(navController: NavHostController) {
             actions = listOf(
                 TvDialogAction(stringResource(CommonR.string.fork_iptv_remind_watchNow), {
                     close()
-                    runCatching { navController.navigate(IptvRoutes.livePlayer(r.sourceId, r.channelId)) { launchSingleTop = true } }
+                    runCatching { navController.openIptv(IptvRoutes.livePlayer(r.sourceId, r.channelId)) }
                 }, TvDialogActionStyle.Primary),
                 TvDialogAction(stringResource(CommonR.string.fork_iptv_remind_dismiss), close),
             ),

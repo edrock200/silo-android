@@ -107,4 +107,16 @@ class AdminBundledSpecTest {
         assertTrue(catalog.operations.filter { it.isRead }.let { reads -> reads.any { it.acceptsIfMatch } && reads.none { it.sendsIfMatch } })
         assertTrue(put("nodes/{id}").sendsIfMatch)
     }
+
+    @Test
+    fun collectionItemsKeepTheirTitlesThroughAnEdit() {
+        val items = AdminForm(put("collections/{id}/items"), mapOf("id" to "c"))
+        val read = Json.parseToJsonElement("""{"items":[{"collection_id":"c","media_item_id":"movie:1","position":0,"title":"One"}]}""")
+        assertEquals(
+            Json.parseToJsonElement("""{"items":[{"content_id":"movie:1"}]}"""),
+            items.build(items.initialValues(read)).getOrThrow().body,
+        )
+        assertEquals("/api/v2/admin/collections/{id}/items/order", catalog.versionRead(put("collections/{id}/items"))!!.path)
+        assertEquals("/api/v2/admin/settings", catalog.versionRead(put("settings/{key}"))!!.path)
+    }
 }

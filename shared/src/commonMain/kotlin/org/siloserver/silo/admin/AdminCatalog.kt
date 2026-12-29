@@ -84,6 +84,10 @@ class AdminCatalog(val spec: AdminSpec) {
         return if (nested.properties.keys.containsAll(body.required)) AdminCurrentValues(read, ofParent = true, member = member) else null
     }
 
+    /** The read whose version tag [change] takes, where that isn't the read of its current values. */
+    fun versionRead(change: AdminOperation): AdminOperation? =
+        if (change.needsIfMatch) VERSION_READS[change.relativePath]?.let { op("GET", it) } else null
+
     private fun op(method: String, relative: String): AdminOperation? =
         operations.firstOrNull { it.method == method && it.relativePath == relative }
 
@@ -148,6 +152,11 @@ class AdminCatalog(val spec: AdminSpec) {
 
     companion object {
         private val PARAM = Regex("""\{([^}]+)\}""")
+
+        private val VERSION_READS = mapOf(
+            "settings/{key}" to "settings",
+            "collections/{id}/items" to "collections/{id}/items/order",
+        )
 
         /** `users/{id}/profiles` → `users/{}/profiles`. */
         internal fun template(path: String): String = path.replace(PARAM, "{}")

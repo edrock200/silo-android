@@ -25,6 +25,8 @@ follows.
   per row (`IptvRowSeal`). Lists (`channels`, `vodPage`, search) return them empty; read `store.channel`/`vodRow` to
   play. Store any new value that can hold an address with `putSecretMeta` or `seal`, never in the clear.
 - Unlocking a group needs the PIN: `setGroupLocked` returns false and the editor calls `unlockGroupWithPin`.
+- A stored PIN is replaced or removed only with itself: `setParentalPin(new, current)`. Check one with `isParentalPin`.
+- Anything that changes which channels show calls `dropShown()` in the repository; `bump()` alone keeps the cached list.
 - New player routes go into `IptvRoutes.PLAYERS`, so a remote start can't play a Silo video over them.
 - Never send Silo credentials to an IPTV host: the player and refresh use `IptvHttp.client` (plain OkHttp, UA
   "Silo" unless the source sets one). Logos load through the app's Coil loader, which carries no Silo login and

@@ -2246,9 +2246,9 @@ fun TvAppNavigation(
 
         tvIptvPlayerGraph(navController)
         tvIptvGraph(navController) // Fork: IPTV pages
-        composable(TvRoute.AdminConsole.route) {
+        composable(TvRoute.AdminConsole.route) { entry ->
             org.siloserver.silo.tv.ui.screens.admin.TvAdminConsoleScreen(
-                onClose = { navController.popBackStack() },
+                onClose = { navController.leave(entry) },
                 onSwitchProfile = {
                     scope.launch {
                         navController.navigate(TvRoute.ProfileSelection.route) {

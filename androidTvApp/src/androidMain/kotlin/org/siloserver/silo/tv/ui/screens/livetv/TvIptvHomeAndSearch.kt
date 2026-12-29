@@ -183,6 +183,10 @@ class TvIptvSearchResults(val firstFocusRequester: FocusRequester) {
     var channels by mutableStateOf<List<IptvShownChannel>>(emptyList())
     var programmes by mutableStateOf<List<IptvProgrammeHit>>(emptyList())
     val hasResults: Boolean get() = channels.isNotEmpty() || programmes.isNotEmpty()
+
+    /** The query the results answer; until it is the current one, more may come. */
+    internal var answered by mutableStateOf("")
+    fun isSearching(query: String): Boolean = answered != query.trim()
 }
 
 /** Searches the profile's channels and guide for [query] (2+ characters, debounced); empty without IPTV. */
@@ -196,11 +200,13 @@ fun rememberTvIptvSearch(query: String): TvIptvSearchResults {
         if (q.length < 2 || sources.none { it.enabled }) {
             results.channels = emptyList()
             results.programmes = emptyList()
+            results.answered = q
             return@LaunchedEffect
         }
         delay(350)
         results.channels = runCatching { repository.searchChannels(q, 20) }.getOrDefault(emptyList())
         results.programmes = runCatching { repository.searchProgrammes(q, 20) }.getOrDefault(emptyList())
+        results.answered = q
     }
     return results
 }
@@ -211,11 +217,14 @@ fun rememberTvIptvSearch(query: String): TvIptvSearchResults {
  * later one opens its details (record, remind).
  */
 @Composable
-fun TvIptvSearchRows(results: TvIptvSearchResults, upFocusRequester: FocusRequester) {
+fun TvIptvSearchRows(results: TvIptvSearchResults, upFocusRequester: FocusRequester, onFocusChanged: (Boolean) -> Unit = {}) {
     if (!results.hasResults) return
     var details by remember { mutableStateOf<IptvProgrammeHit?>(null) }
     val up = Modifier.focusProperties { up = upFocusRequester }
-    Column(Modifier.fillMaxWidth().padding(top = 6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+    Column(
+        Modifier.fillMaxWidth().padding(top = 6.dp).onFocusChanged { onFocusChanged(it.hasFocus) },
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
         if (results.channels.isNotEmpty()) {
             TvSectionHeader(title = stringResource(CommonR.string.fork_iptv_tv_searchChannels))
             LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(vertical = 6.dp)) {

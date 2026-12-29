@@ -115,6 +115,9 @@ class AdminForm(
             val schema = body?.let { schemaAt(it, field.path) }
             val current = prefill?.let { valueAt(it, field.path) }
             val source = current ?: schema?.default
+            // A blank isn't held: a held blank means the user emptied the field, and
+            // is sent. Some reads leave a value out by blanking it (a collection's artwork).
+            if (!field.required && source is JsonPrimitive && source.isString && source.content.isEmpty()) continue
             if (source != null && source !is JsonNull) {
                 values[field.key] = toText(schema?.let { accepted(source, it) } ?: source, field.kind)
             }
@@ -123,8 +126,12 @@ class AdminForm(
         return values
     }
 
-    /** Validates [values]; returns the request, or a message naming the first problem. */
-    fun build(values: Map<String, String>): Result<AdminRequestValues> {
+    /**
+     * Validates [values]; returns the request, or a message naming the first
+     * problem. A PATCH leaves out what is as in [loaded], the values the form
+     * was filled with, so it changes only what the user changed.
+     */
+    fun build(values: Map<String, String>, loaded: Map<String, String>? = null): Result<AdminRequestValues> {
         val pathValues = LinkedHashMap(fixedPathValues)
         val query = LinkedHashMap<String, String>()
         for (field in fields.filter { it.isParam }) {
@@ -150,8 +157,17 @@ class AdminForm(
                     }
                 }
             }
-            else -> buildBody(bodySchema, emptyList(), values).getOrElse { return Result.failure(it) }
-                ?: JsonObject(emptyMap())
+            else -> {
+                val built = buildBody(bodySchema, emptyList(), values).getOrElse { return Result.failure(it) } ?: JsonObject(emptyMap())
+                val before = loaded?.takeIf { operation.method == "PATCH" }?.let { buildBody(bodySchema, emptyList(), it).getOrNull() }
+                if (before == null) built else {
+                    val changed = built.filter { (name, value) -> name in bodySchema.required || before[name] != value }
+                    if (changed.keys.all { before[it] == built[it] }) {
+                        return Result.failure(IllegalArgumentException("Nothing was changed."))
+                    }
+                    JsonObject(changed)
+                }
+            }
         }
         return Result.success(AdminRequestValues(pathValues, query, body))
     }
@@ -318,6 +334,9 @@ class AdminForm(
         const val RAW_BODY_KEY = "@body"
         private const val EMPTY_OBJECT = "{}"
 
+        /** Members a read names differently than the change (a collection's items). */
+        private val READ_NAMES = mapOf("content_id" to "media_item_id")
+
         /**
          * [value] with only the members [schema] takes: a read often adds
          * some (names, counts) that a closed request body refuses. Objects
@@ -326,7 +345,9 @@ class AdminForm(
         internal fun accepted(value: JsonElement, schema: AdminSchema): JsonElement = when (value) {
             is JsonArray -> schema.items?.let { items -> JsonArray(value.map { accepted(it, items) }) } ?: value
             is JsonObject -> if (schema.properties.isEmpty() || !schema.isClosed) value else JsonObject(
-                value.mapNotNull { (key, member) -> schema.property(key)?.let { key to accepted(member, it) } }.toMap(),
+                schema.properties.mapNotNull { (key, member) ->
+                    (value[key] ?: READ_NAMES[key]?.let { value[it] })?.let { key to accepted(it, member) }
+                }.toMap(),
             )
             else -> value
         }

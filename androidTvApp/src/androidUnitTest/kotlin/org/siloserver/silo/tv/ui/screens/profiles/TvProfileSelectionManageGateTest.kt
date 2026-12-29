@@ -15,6 +15,10 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.job
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
@@ -39,8 +43,12 @@ class TvProfileSelectionManageGateTest {
         Dispatchers.setMain(UnconfinedTestDispatcher())
     }
 
+    private val opened = mutableListOf<TvProfileSelectionViewModel>()
+
     @AfterTest
     fun tearDown() {
+        // Fork: work left running would reach for Main after it is gone and fail another test.
+        runBlocking { opened.forEach { it.viewModelScope.coroutineContext.job.cancelAndJoin() } }
         Dispatchers.resetMain()
     }
 
@@ -49,7 +57,7 @@ class TvProfileSelectionManageGateTest {
         val primary = Profile(id = "p1", name = "Alice", isPrimary = true)
         val child = Profile(id = "p2", name = "Kid")
         val profiles = mutableListOf(primary, child)
-        val picker = TvProfileSelectionViewModel(createProfileRepository(profiles), consumeSkipsSingleProfile = { false })
+        val picker = TvProfileSelectionViewModel(createProfileRepository(profiles), consumeSkipsSingleProfile = { false }).also(opened::add)
         picker.uiState.first { !it.isLoading }
         picker.toggleManageMode()
         picker.requestDelete(child)
@@ -82,7 +90,7 @@ class TvProfileSelectionManageGateTest {
             listOf(Profile(id = "p1", name = "Alice", isPrimary = true, hasPin = true), Profile(id = "p2", name = "Kid")),
             onVerifyPin = { asked.complete(Unit); answer.await() },
         )
-        val viewModel = TvProfileSelectionViewModel(profileRepository = profileRepo, consumeSkipsSingleProfile = { false })
+        val viewModel = TvProfileSelectionViewModel(profileRepository = profileRepo, consumeSkipsSingleProfile = { false }).also(opened::add)
         viewModel.uiState.first { !it.isLoading }
         viewModel.toggleManageMode()
         viewModel.onPinEntered("1234")

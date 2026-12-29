@@ -12,9 +12,13 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
@@ -34,7 +38,9 @@ import org.siloserver.silo.tv.ui.components.TvCatalogEmptyState
 import org.siloserver.silo.tv.ui.components.TvCatalogGrid
 import org.siloserver.silo.tv.ui.components.TvErrorScreen
 import org.siloserver.silo.tv.ui.components.TvLoadingScreen
+import org.siloserver.silo.tv.ui.focus.TvFrameRelocationMaxAttempts
 import org.siloserver.silo.tv.ui.focus.rememberTvFlatReturnRestoration
+import org.siloserver.silo.tv.ui.focus.requestFocusUntilObserved
 import org.siloserver.silo.tv.ui.theme.Spacing
 import org.siloserver.silo.tv.ui.theme.tvPresetGridColumns
 import org.siloserver.silo.viewmodel.SectionBrowseArgs
@@ -88,6 +94,19 @@ fun TvSectionBrowseScreen(
         onRestored = {},
     )
 
+    // Fork: removing a card takes its focus with it; the one that moves into its place gets it.
+    var removal by remember { mutableStateOf<Pair<String, Int>?>(null) }
+    LaunchedEffect(removal) {
+        val (removedId, _) = removal ?: return@LaunchedEffect
+        requestFocusUntilObserved(
+            maxAttempts = TvFrameRelocationMaxAttempts,
+            awaitAttempt = { withFrameNanos { } },
+            requestFocus = restoreItemFocusRequester::requestFocus,
+            isFocused = { restoration.focusedItemId.let { it != null && it != removedId } },
+        )
+        removal = null
+    }
+
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -102,7 +121,18 @@ fun TvSectionBrowseScreen(
             state.error != null -> TvErrorScreen(message = state.error!!.text(), onRetry = viewModel::retry)
             else -> androidx.compose.runtime.CompositionLocalProvider(
                 org.siloserver.silo.tv.ui.components.LocalBrowseCardHomeRemoval provides { item ->
-                    viewModel.homeRemoval(item)?.let { it.menuLabel to { viewModel.removeFromHome(item) } }
+                    viewModel.homeRemoval(item)?.let {
+                        it.menuLabel to {
+                            val before = viewModel.uiState.value.items
+                            viewModel.removeFromHome(item)
+                            val left = viewModel.uiState.value.items
+                            if (left.isNotEmpty() && left.size < before.size) {
+                                val leftIds = left.mapTo(HashSet()) { card -> card.contentId }
+                                val index = before.takeWhile { card -> card.contentId != item.contentId }.count { card -> card.contentId in leftIds }
+                                removal = item.contentId to index.coerceAtMost(left.lastIndex)
+                            }
+                        }
+                    }
                 },
             ) {
             TvCatalogGrid(
@@ -129,7 +159,7 @@ fun TvSectionBrowseScreen(
                 horizontalSpacing = 20.dp,
                 verticalSpacing = 30.dp,
                 gridState = gridState,
-                restoreItemIndex = restoration.requesterItemIndex,
+                restoreItemIndex = removal?.second ?: restoration.requesterItemIndex,
                 restoreItemFocusRequester = restoreItemFocusRequester,
                 onRestoreRequesterAttached = restoration::onRequesterAttached,
                 onItemFocusedAtIndex = { item, index, focused ->

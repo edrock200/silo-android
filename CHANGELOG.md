@@ -6,6 +6,54 @@ button, live AI subtitles, and an admin console. Fork builds use the upstream pu
 APKs are on the
 [`apk-builds`](https://github.com/edrock200/silo-android/tree/apk-builds) branch.
 
+## 1.2.0-hevc (build 118) — 2026-12-29
+
+Based on upstream `main` at `10ae3b214` (public version 1.2.0, tester build
+`v1.2.0-beta.35`), as build 117. Signed with the same key as build 46. This
+build fixes what a review of the apps found.
+
+### Admin console
+
+- Editing a collection no longer removes its poster and backdrop. An edit now
+  sends only the fields that were changed.
+- Editing an overlay's items loads the whole list first. Before, saving a list
+  of more than 50 removed the rest.
+- An account without an email address can be edited.
+- Single settings and a collection's items can be saved.
+- Lists show what the server says beside them, such as backup warnings and the
+  Live TV access mode.
+- A change that is still being sent when you press Back finishes, and the list
+  under it is read again.
+
+### Live TV
+
+- Opening an episode while the provider is down shows an error instead of
+  closing the app.
+- Catch-up carries on from where you were when its stream ends or drops.
+- A stored IPTV PIN can only be replaced or removed with that PIN.
+- Phone: reminders also arrive while the phone is idle.
+- TV: Watch now on a reminder switches channels while another one is playing.
+- Changing a source's settings during its refresh reads it again with them,
+  and a source removed during its refresh leaves no data behind.
+- Recordings that finish are not marked as interrupted; adding a favourite no
+  longer reloads a large channel list.
+
+### Playback and downloads
+
+- The sleep timer also stops the countdown to the next episode.
+- Up Next skips a season that has nothing to play.
+- Phone: Dolby Vision `.ts` files are downloaded in a form that shows their
+  picture. Such files already on the phone need downloading again.
+- Asking again for an AI subtitle you deleted always makes a new one.
+- TV: a subtitle download interrupted by a playback change can be tried again.
+
+### TV navigation
+
+- Search: Live TV results can always be reached with the remote.
+- Removing a card on the Continue Watching page highlights the next one.
+- The Trailer button is remembered on a season without episodes.
+- The PIN pad takes a new PIN after two quick refusals.
+
 ## 1.2.0-hevc (build 117) — 2026-12-29
 
 Based on upstream `main` at `10ae3b214` (public version 1.2.0, tester build
