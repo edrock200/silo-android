@@ -584,6 +584,8 @@ fun TvSearchScreen(
         state.people.size,
         state.isLoadingPeople,
         visibleRequestResults.size,
+        iptvSearch.hasResults,
+        iptvSearch.isSearching(state.query),
     ) {
         if (!pendingSearchFocus || state.isLoading) return@LaunchedEffect
         // People sit above the results and are the first target when present,
@@ -596,6 +598,8 @@ fun TvSearchScreen(
         // holding them hostage to a slow TMDB round-trip left the user parked
         // on the search field with results visibly sitting there.
         if (state.items.isEmpty() && !requestSearchSettled) return@LaunchedEffect
+        // Fork: the same for channels, whose search starts a little later.
+        if (state.items.isEmpty() && state.people.isEmpty() && iptvSearch.isSearching(state.query)) return@LaunchedEffect
         // A return outranks a stale submit. Submitting, walking down to a card
         // that the reset had not yet cleared, and opening it leaves this armed
         // on a retained composition — and on the way back both effects would
@@ -611,6 +615,7 @@ fun TvSearchScreen(
             state.people.isNotEmpty() -> firstPersonFocusRequester
             state.items.isNotEmpty() -> firstResultFocusRequester
             state.error != null -> feedbackActionFocusRequester
+            iptvSearch.hasResults -> iptvSearch.firstFocusRequester
             visibleRequestResults.isNotEmpty() -> firstRequestResultFocusRequester
             else -> firstFilterChipFocusRequester
         }
@@ -618,6 +623,7 @@ fun TvSearchScreen(
             state.people.isNotEmpty() -> TvSearchFocusRegion.People
             state.items.isNotEmpty() -> TvSearchFocusRegion.CatalogResults
             state.error != null -> TvSearchFocusRegion.Feedback
+            iptvSearch.hasResults -> TvSearchFocusRegion.Iptv
             visibleRequestResults.isNotEmpty() -> TvSearchFocusRegion.RequestResults
             else -> TvSearchFocusRegion.Chips
         }
@@ -774,7 +780,7 @@ fun TvSearchScreen(
                             cardModifier = Modifier.focusProperties {
                                 up = firstFilterChipFocusRequester
                                 when {
-                                    state.items.isNotEmpty() -> Unit
+                                    state.items.isNotEmpty() || iptvSearch.hasResults -> Unit
                                     state.error != null -> down = feedbackActionFocusRequester
                                     visibleRequestResults.isNotEmpty() -> down = firstRequestResultFocusRequester
                                 }
@@ -810,6 +816,7 @@ fun TvSearchScreen(
                         org.siloserver.silo.tv.ui.screens.livetv.TvIptvSearchRows(
                             iptvSearch,
                             if (state.people.isNotEmpty()) firstPersonFocusRequester else firstFilterChipFocusRequester,
+                            onFocusChanged = { focused -> setFocusedRegion(TvSearchFocusRegion.Iptv, focused) },
                         )
                     },
                 )
@@ -859,6 +866,7 @@ fun TvSearchScreen(
                         when {
                             state.items.isNotEmpty() -> Unit
                             state.error != null -> up = feedbackActionFocusRequester
+                            iptvSearch.hasResults -> up = iptvSearch.firstFocusRequester
                             state.people.isNotEmpty() -> up = firstPersonFocusRequester
                             else -> up = firstFilterChipFocusRequester
                         }
@@ -883,7 +891,9 @@ fun TvSearchScreen(
                         body = state.error?.text().orEmpty(),
                         actionLabel = stringResource(CommonR.string.common_tryAgain),
                         actionFocusRequester = feedbackActionFocusRequester,
-                        actionUpFocusRequester = if (state.people.isNotEmpty()) {
+                        actionUpFocusRequester = if (iptvSearch.hasResults) {
+                            iptvSearch.firstFocusRequester
+                        } else if (state.people.isNotEmpty()) {
                             firstPersonFocusRequester
                         } else {
                             firstFilterChipFocusRequester
@@ -1044,7 +1054,7 @@ private fun RequestSearchFeedbackRow(
  * WITHIN the screen — field to results, results back to field — is a state the
  * arrival test can distinguish. A single screen-wide hasFocus could not.
  */
-private enum class TvSearchFocusRegion { Field, Chips, People, CatalogResults, RequestResults, Feedback }
+private enum class TvSearchFocusRegion { Field, Chips, People, Iptv, CatalogResults, RequestResults, Feedback }
 
 @Composable
 private fun SearchStage(

@@ -4,6 +4,7 @@ import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -42,7 +43,8 @@ data class IptvRefreshEvent(val sourceId: String, val running: Boolean, val erro
  * - **Automatic refreshes start late**: [startDelayMs] after [start] AND after
  *   [homeLoaded], at most [startDeadlineMs] after [start]. Asked refreshes
  *   ([refresh]) run at once.
- * - One source at a time; a running refresh of the same source is shared.
+ * - One source at a time; a running refresh of the same source is shared when
+ *   it reads the same settings and parts, else the asked one follows it.
  * - **Crash-loop guard**: meta `refresh_running_since` is written before a
  *   refresh and cleared after. Found left behind (the app died mid-refresh),
  *   the first check counts `refresh_interrupted`, records the error
@@ -62,7 +64,25 @@ class IptvRefreshScheduler(
     private val json = Json { ignoreUnknownKeys = true }
     private val watched = ConcurrentHashMap<String, IptvSource>()
     private val statuses = ConcurrentHashMap<String, MutableStateFlow<IptvRefreshStatus>>()
-    private val running = ConcurrentHashMap<String, Deferred<String?>>()
+    /** What a refresh reads. */
+    private data class Work(val source: IptvSource, val playlist: Boolean, val guide: Boolean, val vod: Boolean) {
+        /** Nothing of [other] is left to do once this is done. */
+        fun covers(other: Work) = source.config == other.source.config && (playlist || !other.playlist) &&
+            (guide || !other.guide) && (vod || !other.vod)
+
+        fun plus(other: Work) = Work(other.source, playlist || other.playlist, guide || other.guide, vod || other.vod)
+    }
+    private class Run(val work: Work, val result: CompletableDeferred<String?>) {
+        @Volatile var job: Job? = null
+    }
+    private val running = ConcurrentHashMap<String, Run>()
+
+    /** Asked for during a refresh that does not cover it (changed settings, other parts): runs right after. */
+    private val waiting = HashMap<String, Run>()
+
+    /** Sources removed during their refresh, whose rows it may still write. */
+    private val removed = HashSet<String>()
+    private val runsLock = Any()
     private val runLock = Mutex()
     private val markerLock = Mutex()
     private val markerChecked = HashSet<String>()
@@ -116,8 +136,15 @@ class IptvRefreshScheduler(
 
     fun isRunning(sourceId: String): Boolean = running.containsKey(sourceId)
 
-    /** Forget a removed source. */
+    /** Forget a source that is being removed; a refresh under way is stopped and leaves nothing behind. */
     fun forget(sourceId: String) {
+        synchronized(runsLock) {
+            waiting.remove(sourceId)?.result?.complete("cancelled")
+            running[sourceId]?.let { run ->
+                removed += sourceId
+                run.job?.cancel()
+            }
+        }
         watched.remove(sourceId)
         statuses.remove(sourceId)
         skipThisRun.remove(sourceId)
@@ -182,8 +209,8 @@ class IptvRefreshScheduler(
     }
 
     /**
-     * Refresh now (asked: never held by the late start or the guard). Shares a
-     * running refresh of the same source. Returns the first error, or null.
+     * Refresh now (asked: never held by the late start or the guard). Shares or
+     * follows a running refresh of the same source. Returns the first error, or null.
      */
     suspend fun refresh(source: IptvSource, kind: IptvRefreshKind = IptvRefreshKind.ALL): String? =
         refreshNow(source, kind.playlist, kind.guide, kind.vod).await()
@@ -193,15 +220,28 @@ class IptvRefreshScheduler(
         refreshNow(source, kind.playlist, kind.guide, kind.vod)
 
     private fun refreshNow(source: IptvSource, playlist: Boolean, guide: Boolean, vod: Boolean): Deferred<String?> {
-        running[source.id]?.let { return it }
-        val result = CompletableDeferred<String?>()
-        val existing = running.putIfAbsent(source.id, result)
-        if (existing != null) return existing
+        val work = Work(source, playlist, guide, vod)
+        val run = synchronized(runsLock) {
+            val current = running[source.id]
+            if (current != null) {
+                if (current.work.covers(work)) return current.result
+                val next = waiting[source.id]
+                return Run(next?.work?.plus(work) ?: work, next?.result ?: CompletableDeferred()).also { waiting[source.id] = it }.result
+            }
+            Run(work, CompletableDeferred()).also { running[source.id] = it }
+        }
+        launchRun(run)
+        return run.result
+    }
+
+    private fun launchRun(run: Run) {
+        val (source, playlist, guide, vod) = run.work
         flow(source.id).update {
             it.copy(running = true, phase = if (playlist) IptvSyncPhase.PLAYLIST else IptvSyncPhase.GUIDE, count = 0, message = null)
         }
         _events.tryEmit(IptvRefreshEvent(source.id, running = true))
-        scope.launch {
+        // Atomic: a removal right after the start must still reach the clean-up below.
+        val job = scope.launch(start = CoroutineStart.ATOMIC) {
             var error: String? = null
             try {
                 error = runLock.withLock { run(source, playlist, guide, vod) }
@@ -211,12 +251,21 @@ class IptvRefreshScheduler(
             } catch (e: Exception) {
                 error = "refresh failed (${e.javaClass.simpleName})"
             } finally {
-                running.remove(source.id, result)
-                result.complete(error)
+                val next = synchronized(runsLock) {
+                    if (removed.remove(source.id)) {
+                        runCatching { store.deleteSource(source.id) }
+                        statuses.remove(source.id)
+                    }
+                    running.remove(source.id, run)
+                    waiting.remove(source.id)?.also { running[source.id] = it }
+                }
+                run.result.complete(error)
                 _events.tryEmit(IptvRefreshEvent(source.id, running = false, error = error))
+                next?.let(::launchRun)
             }
         }
-        return result
+        run.job = job
+        synchronized(runsLock) { if (source.id in removed) job.cancel() }
     }
 
     private suspend fun run(source: IptvSource, playlist: Boolean, guide: Boolean, vod: Boolean): String? = withContext(Dispatchers.IO) {

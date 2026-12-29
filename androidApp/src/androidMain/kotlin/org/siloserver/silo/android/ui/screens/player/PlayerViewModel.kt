@@ -2234,6 +2234,9 @@ class PlayerViewModel(
         sleepTimer.configure {
             val group = remoteDevices?.takeIf { !inRoom && it.state.value.isGroupedOn(_uiState.value.contentId) }
             if (group == null) {
+                // Fork: after the video's end a pause holds nothing, so the
+                // countdown would still start the next episode.
+                if (_uiState.value.upNextVideoEnded) cancelUpNextCountdown()
                 remotePause()
                 // In a Watch Party the timer pauses only this device; the room
                 // keeps playing and hears nothing until the viewer resumes.
@@ -7865,15 +7868,15 @@ class PlayerViewModel(
             is ApiResult.Error -> return result
             is ApiResult.NetworkError -> return result
         }
-        val following = seasons
-            .filter { !it.isSpecials && it.seasonNumber > season }
-            .minByOrNull { it.seasonNumber }
-            ?: return ApiResult.Success(null)
-        return when (val result = catalogRepository.getEpisodes(seriesId, following.seasonNumber, libraryId = browseLibraryId)) {
-            is ApiResult.Success -> ApiResult.Success(nextEpisodeAfter(result.data.episodes, season, episode))
-            is ApiResult.Error -> result
-            is ApiResult.NetworkError -> result
+        // Fork: a season with nothing to play doesn't end the series.
+        for (following in seasons.filter { !it.isSpecials && it.seasonNumber > season }.sortedBy { it.seasonNumber }) {
+            when (val result = catalogRepository.getEpisodes(seriesId, following.seasonNumber, libraryId = browseLibraryId)) {
+                is ApiResult.Success -> nextEpisodeAfter(result.data.episodes, season, episode)?.let { return ApiResult.Success(it) }
+                is ApiResult.Error -> return result
+                is ApiResult.NetworkError -> return result
+            }
         }
+        return ApiResult.Success(null)
     }
 
     /**

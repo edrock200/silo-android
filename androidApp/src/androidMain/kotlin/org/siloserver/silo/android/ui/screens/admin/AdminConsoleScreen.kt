@@ -287,6 +287,7 @@ private fun RunContent(run: AdminEntry.Run, vm: AdminConsoleViewModel) {
             }
         }
         if (run.isList) {
+            run.listExtras?.let { extras -> recordRows(extras) { title, value -> vm.openNested(title, value) } }
             if (run.items.isEmpty()) item { Footnote("Nothing here.") }
             group(run.items) { item, _ ->
                 NavRow(AdminDisplay.title(item), AdminDisplay.subtitle(item)) { vm.openItem(run.id, item) }
