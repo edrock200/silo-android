@@ -144,8 +144,11 @@ fun TvPinEntryDialog(
                         fiveFocusRequester = fiveFocusRequester,
                         enabled = !isVerifying,
                         onDigitPressed = { digit ->
-                            if (pin.length < PIN_LENGTH && !isVerifying) {
-                                val next = pin + digit
+                            // Fork: a refusal that repeats the last one at once may not
+                            // have cleared the dots above; the next digit starts over.
+                            val typed = if (pin.length == PIN_LENGTH && latestError != null) "" else pin
+                            if (typed.length < PIN_LENGTH && !isVerifying) {
+                                val next = typed + digit
                                 pin = next
                                 if (next.length == PIN_LENGTH) onPinEntered(next)
                             }

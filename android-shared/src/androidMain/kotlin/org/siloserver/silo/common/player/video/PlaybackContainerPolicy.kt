@@ -1,6 +1,7 @@
 package org.siloserver.silo.common.player.video
 
 import org.siloserver.silo.model.catalog.FileVersion
+import org.siloserver.silo.model.download.DownloadCaps
 import org.siloserver.silo.model.playback.ClientCodecCapabilities
 import org.siloserver.silo.model.playback.PlaybackSourceDescriptorV3
 import org.siloserver.silo.player.isDolbyVision
@@ -64,11 +65,21 @@ fun normalizedPlaybackContainer(container: String?): String? =
 // Withdraw only the original TS container for this file. The server can
 // keep Dolby Vision when it repackages the video for HLS.
 fun ClientCodecCapabilities.forVideoSource(version: FileVersion): ClientCodecCapabilities =
-    if (normalizedPlaybackContainer(version.container) in transportStreamContainers &&
-        (version.isDolbyVision() || version.videoTracks.orEmpty().any {
+    if (version.isDolbyVisionTransportStream()) withoutTransportStreams() else this
+
+private fun FileVersion.isDolbyVisionTransportStream(): Boolean =
+    normalizedPlaybackContainer(container) in transportStreamContainers &&
+        (isDolbyVision() || videoTracks.orEmpty().any {
             it.videoRangeType?.startsWith("DOVI", ignoreCase = true) == true
         })
-    ) withoutTransportStreams() else this
+
+/** Fork: the same for a download, whose saved original would play without a picture. */
+internal fun DownloadCaps.forVideoSource(version: FileVersion): DownloadCaps =
+    if (version.isDolbyVisionTransportStream()) {
+        copy(containers = containers.filterNot { normalizedPlaybackContainer(it) in transportStreamContainers })
+    } else {
+        this
+    }
 
 // A route refresh may replace the initial probe during a replan or seek.
 internal fun ClientCodecCapabilities.forVideoSource(source: PlaybackSourceDescriptorV3): ClientCodecCapabilities =
