@@ -186,6 +186,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.compose.runtime.saveable.rememberSaveable
 import com.google.common.util.concurrent.MoreExecutors
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
@@ -193,6 +194,7 @@ import org.siloserver.silo.android.cast.SiloCastButton
 import org.siloserver.silo.android.cast.SiloCastOverlay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
@@ -796,18 +798,24 @@ fun PlayerScreen(
     // lifetime of a sessionId; the loop reconnects on its own and never
     // interrupts playback. Separate from the Watch Party socket.
     val playbackRealtimeClient: org.siloserver.silo.network.PlaybackRealtimeClient = koinInject()
-    LaunchedEffect(uiState.sessionId) {
-        val id = uiState.sessionId ?: return@LaunchedEffect
-        PlaybackRealtimeController(
-            sessionId = id,
-            client = playbackRealtimeClient,
-            viewModel = viewModel,
-            scope = this, // cancelled when sessionId changes / screen leaves
-            // In a party, remote transport asks the room like any other input.
-            roomTransport = watchParty?.let { party ->
-                { action -> routeRemoteTransportToRoom(action, party, viewModel.uiState.value.isPaused) }
-            },
-        ).start()
+    val latestWatchParty by rememberUpdatedState(watchParty)
+    LaunchedEffect(Unit) {
+        // Fork: collected, so an episode started while the phone is locked is followed too.
+        viewModel.uiState.map { it.sessionId }.distinctUntilChanged().collectLatest { id ->
+            if (id == null) return@collectLatest
+            coroutineScope {
+                PlaybackRealtimeController(
+                    sessionId = id,
+                    client = playbackRealtimeClient,
+                    viewModel = viewModel,
+                    scope = this, // cancelled when sessionId changes / screen leaves
+                    // In a party, remote transport asks the room like any other input.
+                    roomTransport = latestWatchParty?.let { party ->
+                        { action -> routeRemoteTransportToRoom(action, party, viewModel.uiState.value.isPaused) }
+                    },
+                ).start()
+            }
+        }
     }
     // Mark party membership for the ViewModel's gates before the room's
     // playback context arrives.
@@ -1448,12 +1456,16 @@ fun PlayerScreen(
 
     // Sync play/pause from ViewModel to player without reclassifying this
     // programmatic write as a MediaSession/user room command.
-    LaunchedEffect(mediaController, uiState.isPaused, playWhenReadyReconciliationGate) {
+    LaunchedEffect(mediaController, playWhenReadyReconciliationGate) {
         val controller = mediaController ?: return@LaunchedEffect
-        val desired = remoteEngine.plays()
-        if (controller.playWhenReady != desired) {
-            if (playWhenReadyReconciliationGate.requestProgrammaticChange(desired)) {
-                controller.playWhenReady = desired
+        // Fork: collected, since composition stops while the phone is locked and the
+        // sleep timer (or a pause from the server) must still stop the player then.
+        viewModel.uiState.map { it.isPaused }.distinctUntilChanged().collect {
+            val desired = remoteEngine.plays()
+            if (controller.playWhenReady != desired) {
+                if (playWhenReadyReconciliationGate.requestProgrammaticChange(desired)) {
+                    controller.playWhenReady = desired
+                }
             }
         }
     }

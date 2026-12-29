@@ -1746,6 +1746,8 @@ open class PlaybackSessionManager(
         var leasedSessionId: String? = null
         // The attempt this start holds the screen for ([deferredScreen]) before its publication is deferred.
         var heldForAttemptId: String? = null
+        // Fork: the owed `clear` this start took, until a request that succeeds has carried it.
+        var owedClearUnsettled = false
         try {
             if (progressPersistence == ProgressPersistenceV3.CLIENT && startPosition == null) {
                 return@withLock ApiResult.Error(
@@ -1776,6 +1778,7 @@ open class PlaybackSessionManager(
             if (!tokenManager.acceptsMetadataOwner(expectedMetadataOwner, profileId))
                 return@withLock ApiResult.Error(0, "identity_changed", "The metadata viewer changed before playback admission.")
             val owedClear = takeOwedClear(profileId)
+            owedClearUnsettled = owedClear != null
             suspend fun newRequest(probeEstimateKbps: Int?) = PlaybackStartRequestV3(
                 fileId = fileId,
                 profileId = profileId,
@@ -1858,7 +1861,7 @@ open class PlaybackSessionManager(
                 result = playbackRepository.startPlaybackV3(request, expectedMetadataOwner, allowsLocalRoute, regularTransport = true)
             }
             val playbackAttemptId = request.playbackAttemptId
-            if (owedClear != null && result !is ApiResult.Success) reoweClear(profileId)
+            if (result is ApiResult.Success) owedClearUnsettled = false
             return@withLock when (result) {
                 is ApiResult.Success -> when (val validated = result.data.validateForMedia3().let {
                     if (replanOverRegular && it is PlaybackV3Validation.Playable) {
@@ -2034,7 +2037,10 @@ open class PlaybackSessionManager(
                             replanResult is ApiResult.NetworkError
                         ) {
                             val cleared = videoAttemptMutex.withLock {
-                                activeVideoAttempt.compareAndSet(active, null)
+                                // Fork: by session, as the deferred branch does. The replan may have
+                                // replaced the attempt's object before it failed.
+                                (activeVideoAttempt.get()?.sessionId == validated.sessionId)
+                                    .also { if (it) activeVideoAttempt.set(null) }
                             }
                             if (cleared) {
                                 // Same reasoning as the deferred branch: the CAS
@@ -2061,6 +2067,7 @@ open class PlaybackSessionManager(
             }
         } finally {
             finishContentReset()
+            if (owedClearUnsettled) reoweClear(profileId)
             // However the start ended (a failure, a cancellation at any suspension point), the
             // hold it took does not outlive it unless its publication is pending.
             heldForAttemptId?.let { withContext(NonCancellable) { endHoldWithoutPublication(it) } }
