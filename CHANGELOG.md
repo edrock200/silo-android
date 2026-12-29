@@ -6,6 +6,46 @@ button, live AI subtitles, and an admin console. Fork builds use the upstream pu
 APKs are on the
 [`apk-builds`](https://github.com/edrock200/silo-android/tree/apk-builds) branch.
 
+## 1.2.0-hevc (build 119) — 2026-12-29
+
+Based on upstream `main` at `855514af7` (public version 1.2.0, tester build
+`v1.2.0-beta.35`). Signed with the same key as build 46. This build fixes what
+a second review found in the player, audiobook and settings code.
+
+### Phone
+
+- The sleep timer stops playback while the phone is locked.
+- Downloads, ebook progress and audiobook bookmarks work on Android 7. The app
+  now uses Google's `desugar_jdk_libs_nio`.
+- Audio picked while a subtitle change is loading is kept.
+- An error during a track change no longer ends the session being recovered.
+- Retry after an error plays instead of opening paused.
+- Commands from the server reach episodes that started while the phone was
+  locked.
+
+### TV
+
+- A subtitle change that fails goes back to where you were, not to where
+  playback was started.
+- A track pick that fails is no longer kept as your choice, or shown as
+  playing.
+- A track chosen from another device can't switch tracks in a later episode.
+- Changing the audio output is noticed while a downloaded subtitle is on.
+- Up Next stays reachable with the remote after the next episode fails to
+  start.
+- Subtitle and language settings changed quickly show the right values.
+
+### Audiobooks
+
+- Books in several files go on when a file is shorter than the server measured.
+- Your place is kept in downloads stored without a length.
+
+### From upstream
+
+- TV: no stutter when artwork loads after a pause (#1641), backdrops loaded at
+  the size they are drawn (#1643), and less drawing for closed menus (#1637).
+- TV: the libraries behind the interface are compiled ahead of time (#1642).
+
 ## 1.2.0-hevc (build 118) — 2026-12-29
 
 Based on upstream `main` at `10ae3b214` (public version 1.2.0, tester build
