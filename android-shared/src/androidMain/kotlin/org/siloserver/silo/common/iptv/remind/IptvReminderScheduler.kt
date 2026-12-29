@@ -185,7 +185,7 @@ internal class AndroidReminderSystem(private val context: Context) : IptvReminde
             return context.getSystemService(NotificationManager::class.java)?.areNotificationsEnabled() ?: false
         }
 
-    private fun pendingIntent(r: IptvReminder): PendingIntent {
+    private fun pendingIntent(r: IptvReminder, idle: Boolean = false): PendingIntent {
         val intent = Intent(context, IptvReminderReceiver::class.java)
             .setData(
                 Uri.Builder().scheme("silo-iptv-reminder").authority("reminder")
@@ -196,7 +196,7 @@ internal class AndroidReminderSystem(private val context: Context) : IptvReminde
             .putExtra(IptvReminderIntents.EXTRA_IPTV_START, r.startSec)
         return PendingIntent.getBroadcast(
             context,
-            IptvReminderScheduler.keyOf(r).hashCode(),
+            IptvReminderScheduler.keyOf(r).hashCode() + (if (idle) 1 else 0),
             intent,
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
@@ -204,13 +204,26 @@ internal class AndroidReminderSystem(private val context: Context) : IptvReminde
 
     override fun arm(reminder: IptvReminder, atMs: Long) {
         val alarms = context.getSystemService(AlarmManager::class.java) ?: return
-        runCatching { alarms.setWindow(AlarmManager.RTC_WAKEUP, atMs, WINDOW_MS, pendingIntent(reminder)) }
+        runCatching {
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S || alarms.canScheduleExactAlarms()) {
+                alarms.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, atMs, pendingIntent(reminder))
+            } else {
+                // Without the exact-alarm access: a window alarm is the most punctual one, but waits
+                // out Doze; one allowed there may come late. Whichever is first shows the reminder
+                // and removes it, so the other finds nothing.
+                alarms.setWindow(AlarmManager.RTC_WAKEUP, atMs, WINDOW_MS, pendingIntent(reminder))
+                alarms.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, atMs, pendingIntent(reminder, idle = true))
+            }
+        }
             .onFailure { IptvLog.w("reminder alarm refused (${it.javaClass.simpleName})") }
     }
 
     override fun cancel(reminder: IptvReminder) {
         val alarms = context.getSystemService(AlarmManager::class.java) ?: return
-        runCatching { alarms.cancel(pendingIntent(reminder)) }
+        runCatching {
+            alarms.cancel(pendingIntent(reminder))
+            alarms.cancel(pendingIntent(reminder, idle = true))
+        }
     }
 
     override fun showNow(reminder: IptvReminder) = IptvReminderNotifications.show(context, reminder)

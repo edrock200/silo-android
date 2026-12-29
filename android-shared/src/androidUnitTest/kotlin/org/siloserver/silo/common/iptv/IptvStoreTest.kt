@@ -197,4 +197,24 @@ class IptvStoreTest {
         assertEquals(mapOf("Cookie" to "pass123"), store.channel("s1", "c0")!!.headers)
         assertEquals("http://x.example/epg?p=pass123", store.secretMeta("s1", IptvMetaKeys.HEADER_EPG))
     }
+
+    @Test
+    fun aKeystoreThatFailsForAMomentDoesNotCostTheRowKey() {
+        store.replaceChannels("s1", listOf(secretChannel), emptyList())
+        val plain = TestSecretBox()
+        fun box(failure: Exception) = object : org.siloserver.silo.common.iptv.store.IptvSecretBox {
+            var fail = true
+            override fun encrypt(plain0: ByteArray) = plain.encrypt(plain0)
+            override fun decrypt(sealed: ByteArray) = if (fail) throw failure else plain.decrypt(sealed)
+        }
+        val busy = box(java.security.InvalidKeyException("busy"))
+        val again = IptvStore(database, busy)
+        assertEquals("", again.channel("s1", "a")!!.url)
+        busy.fail = false
+        assertEquals(secretChannel.url, again.channel("s1", "a")!!.url)
+        // A tag that doesn't fit means the key is gone for good: rows are written with a new one.
+        val lost = IptvStore(database, box(javax.crypto.AEADBadTagException()))
+        lost.replaceChannels("s1", listOf(secretChannel), emptyList())
+        assertEquals(secretChannel.url, lost.channel("s1", "a")!!.url)
+    }
 }
