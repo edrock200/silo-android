@@ -61,6 +61,13 @@ object AdminDisplay {
         else -> null
     }
 
+    /** What a list answer says beside its items (a mode, warnings), or null. */
+    fun listExtras(response: JsonElement?): JsonObject? {
+        val obj = response as? JsonObject ?: return null
+        if (obj["items"] !is JsonArray) return null
+        return JsonObject(obj.filter { (key, value) -> key != "items" && key != "page" && !isListDetail(key, value) }).takeIf { it.isNotEmpty() }
+    }
+
     private val LIST_DETAILS = setOf("total", "count", "matching", "success", "limit", "offset", "hours", "since")
 
     /** Whether [key] beside a list says nothing about it a reader would miss. */

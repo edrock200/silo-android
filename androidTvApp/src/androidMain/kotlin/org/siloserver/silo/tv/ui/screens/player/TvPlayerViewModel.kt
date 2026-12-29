@@ -2995,6 +2995,9 @@ class TvPlayerViewModel(
                 // A group pauses on the scheduled command, or this player pauses alone.
                 viewModelScope.launch { if (!group.pauseForSleep()) setPausedWithoutViewerAction(true) }
             } else {
+                // Fork: after the video's end a pause holds nothing, so the
+                // countdown would still start the next episode.
+                if (_uiState.value.nextUpVideoEnded) cancelNextUpCountdown()
                 setPausedWithoutViewerAction(true)
             }
         }
@@ -6808,11 +6811,11 @@ class TvPlayerViewModel(
             val pool = episodesOf(curSeason)?.toMutableList() ?: return@launch endWithout(TvNextUpLookup.Failed)
             // Next regular season is best-effort — its failure just means no
             // cross-season rollover, never a skip within the current season.
-            seasons()
-                ?.filter { !it.isSpecials && it.seasonNumber > curSeason }
-                ?.minByOrNull { it.seasonNumber }
-                ?.let { episodesOf(it.seasonNumber) }
-                ?.let { pool += it }
+            // Fork: a season with nothing to play doesn't end the series, so go on to the one after it.
+            for (following in seasons().orEmpty().filter { !it.isSpecials && it.seasonNumber > curSeason }.sortedBy { it.seasonNumber }) {
+                pool += episodesOf(following.seasonNumber) ?: break
+                if (nextEpisodeAfter(pool, curSeason, curEpisode) != null) break
+            }
             val upcoming = episodesAfter(pool, curSeason, curEpisode, UPCOMING_EPISODES).map { next ->
                 NextEpisodeState(
                     contentId = next.contentId,
@@ -8966,7 +8969,12 @@ class TvPlayerViewModel(
                 hearingImpaired = result.hearingImpaired,
             )
             val r = subtitlesRepository.download(request)
-            if (generation != subtitleDownloadGeneration || _uiState.value.mediaFileId != mediaFileId || _uiState.value.sessionId != sessionId) return@launch
+            if (generation != subtitleDownloadGeneration || _uiState.value.mediaFileId != mediaFileId) return@launch
+            if (_uiState.value.sessionId != sessionId) {
+                // Fork: the session was replaced meanwhile. Free the row for another try.
+                _subtitleSearch.update { it.copy(downloadingResultId = null) }
+                return@launch
+            }
             when (r) {
                 is ApiResult.Success -> {
                     // Follows the automatic sync the server starts for a new download.

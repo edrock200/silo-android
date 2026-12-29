@@ -109,8 +109,15 @@ class IptvLivePlayerViewModel(
                     IptvPlaybackState.Phase.READY -> onPlaying()
                     IptvPlaybackState.Phase.FAILED -> onDropped(s.errorCode)
                     IptvPlaybackState.Phase.ENDED -> {
-                        // A catch-up stream that reaches its end has caught up with now; a live one dropped.
-                        if (session?.playing?.isLive == false) goLive() else onDropped("ENDED")
+                        // An archive stream covers the time up to when it was opened: go on from
+                        // there (live, once that is about now). A live one that ends dropped.
+                        val at = archivePosition()
+                        when {
+                            at == null -> onDropped("ENDED")
+                            // It ended without playing: the archive has nothing there.
+                            controller.positionMs < MIN_ARCHIVE_PLAYED_MS -> goLive()
+                            else -> seekToEpoch(at)
+                        }
                     }
                     else -> Unit
                 }
@@ -246,11 +253,23 @@ class IptvLivePlayerViewModel(
         }
         recoverCycles++
         _state.update { it.copy(status = IptvLiveStatus.RECONNECTING) }
+        val at = archivePosition()
         recoverJob = viewModelScope.launch {
             s.recover()
             if (session !== s) return@launch
-            controller.open(s.playing)
+            reopen(s, at)
         }
+    }
+
+    /** Where an archive stream is (epoch ms), or null when live plays. */
+    private fun archivePosition(): Long? = session?.takeIf { !it.playing.isLive }?.positionEpochMs(controller.positionMs)
+
+    /** Opens what plays again; an archive stream from [archiveAt], not from where it was first opened. */
+    private suspend fun reopen(s: IptvLiveSession, archiveAt: Long?) {
+        val point = archiveAt?.let { s.streamAt(it) } ?: s.playing
+        if (session !== s) return
+        controller.open(point)
+        _state.update { it.copy(isLive = point.isLive) }
     }
 
     // ---- background ---------------------------------------------------------------
@@ -299,7 +318,8 @@ class IptvLivePlayerViewModel(
         recoverJob?.cancel()
         recoverCycles = 0
         _state.update { it.copy(status = IptvLiveStatus.CONNECTING, error = null) }
-        controller.open(s.playing)
+        val at = archivePosition()
+        recoverJob = viewModelScope.launch { reopen(s, at) }
     }
 
     // ---- zapping ------------------------------------------------------------------
@@ -512,5 +532,7 @@ class IptvLivePlayerViewModel(
 
         /** Reconnect rounds (each 1, 2, 4, 8, 15 s) before the screen shows "Try again". */
         const val MAX_RECOVER_CYCLES = 3
+        /** An archive stream that ends before this played nothing. */
+        const val MIN_ARCHIVE_PLAYED_MS = 5_000L
     }
 }

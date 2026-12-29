@@ -15,6 +15,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -38,14 +39,15 @@ import org.siloserver.silo.repository.ProfileRepository
  * Fork: loads the bundled admin spec once per process. It is about 700 KB of
  * JSON, so it is read off the main thread and kept.
  */
-class AdminSpecLoader(private val context: Context) {
+class AdminSpecLoader internal constructor(private val read: () -> String) {
+    constructor(context: Context) : this({ context.assets.open(ASSET).bufferedReader().use { it.readText() } })
+
     private val mutex = Mutex()
     @Volatile private var catalog: AdminCatalog? = null
 
     suspend fun catalog(): AdminCatalog = catalog ?: mutex.withLock {
         catalog ?: withContext(Dispatchers.IO) {
-            val text = context.assets.open(ASSET).bufferedReader().use { it.readText() }
-            AdminCatalog(AdminSpec.parse(text))
+            AdminCatalog(AdminSpec.parse(read()))
         }.also { catalog = it }
     }
 
@@ -131,6 +133,8 @@ sealed interface AdminEntry {
         val nextCursor: String? = null,
         val loadingMore: Boolean = false,
         val etag: String? = null,
+        /** The current values the form was filled with; an edit sends what differs. */
+        val loaded: Map<String, String>? = null,
         /** Values the form was opened with, kept so a retry starts from them. */
         val presetQuery: Map<String, String> = emptyMap(),
         /** The server offers a read on the same path, which supplies the current values and version tag. */
@@ -143,6 +147,7 @@ sealed interface AdminEntry {
         override val title: String get() = bound.operation.title
         val operation: AdminOperation get() = bound.operation
         val isList: Boolean get() = response != null && AdminDisplay.page(response.body) != null
+        val listExtras: JsonObject? get() = AdminDisplay.listExtras(response?.body)
 
         /**
          * The call needs a version tag and nothing can supply one, so it is
@@ -229,7 +234,9 @@ class AdminConsoleViewModel(
         if (stack.size <= 1) return false
         val leaving = stack.last()
         (leaving as? AdminEntry.Run)?.let {
-            jobs.remove(it.id)?.cancel()
+            // A change on its way can't be taken back: it finishes, and what is shown then is read again.
+            val job = jobs.remove(it.id)
+            if (it.operation.isRead || it.phase != AdminRunPhase.Sending) job?.cancel()
             moreJobs.remove(it.id)?.cancel()
         }
         _state.update { it.copy(stack = it.stack.dropLast(1)) }
@@ -324,7 +331,7 @@ class AdminConsoleViewModel(
     /** Sends the form; a change (anything but a read) asks first. */
     fun submit(runId: Long) {
         val run = findRun(runId) ?: return
-        run.form.build(run.values).onFailure { e ->
+        run.form.build(run.values, run.loaded).onFailure { e ->
             updateRun(runId) { it.copy(error = e.message) }
             return
         }
@@ -400,7 +407,7 @@ class AdminConsoleViewModel(
             updateRun(runId) { it.copy(values = it.values + AdminForm.newCommandIdentity()) }
             run = findRun(runId) ?: return
         }
-        val request = run.form.build(run.values).getOrElse { e ->
+        val request = run.form.build(run.values, run.loaded).getOrElse { e ->
             updateRun(runId) { it.copy(phase = AdminRunPhase.Editing, error = e.message) }
             return
         }
@@ -412,7 +419,8 @@ class AdminConsoleViewModel(
             var etag = sending.etag
             if (etag == null && sending.operation.needsIfMatch) {
                 etag = fetchEtag(sending.operation, request.pathValues) ?: sending.sourceTag
-                    ?: "*".takeIf { sending.blindOverwrite }
+                    // "Send again to overwrite" was offered, and no read supplies a tag.
+                    ?: "*".takeIf { sending.blindOverwrite || sending.stale }
             }
             var body = request.body
             var latestSequence: Long? = null
@@ -458,6 +466,7 @@ class AdminConsoleViewModel(
                             sourceTag = if (current.operation.isRead) current.sourceTag else null,
                             stale = false,
                             values = current.values - COMMAND_KEYS,
+                            loaded = current.loaded?.let { current.values - COMMAND_KEYS },
                         )
                     }
                     else -> {
@@ -476,7 +485,9 @@ class AdminConsoleViewModel(
                     }
                 }
             }
-            if (outcome is ApiResult.Success && !sending.operation.isRead) markRecordsBelowChanged(runId)
+            if (outcome is ApiResult.Success && !sending.operation.isRead) {
+                if (findRun(runId) != null) markRecordsBelowChanged(runId) else refreshAfterLeaving()
+            }
         }
     }
 
@@ -484,6 +495,39 @@ class AdminConsoleViewModel(
         (if (code == 412) "Someone changed this record since it was loaded" else "The server needs the record's current version") +
             if (run.hasTagSource) ". Reload to see the current values, or send again to overwrite them. ($code)"
             else ". Send again to overwrite it. ($code)"
+
+    /** A change finished after its screen was left: what shows now may be from before it. */
+    private fun refreshAfterLeaving() {
+        val stack = _state.value.stack
+        stack.filterIsInstance<AdminEntry.Record>().lastOrNull()?.let { changedRecords += it }
+        val shown = stack.lastOrNull()
+        if (shown is AdminEntry.Run && shown.operation.isRead && shown.phase == AdminRunPhase.Done) send(shown.id)
+    }
+
+    /**
+     * Reads the current values. A list the form replaces as a whole is read to
+     * its end: with the first page alone, sending would remove the rest.
+     */
+    private suspend fun readCurrent(source: AdminCurrentValues, run: AdminEntry.Run): ApiResult<AdminResponse> {
+        val limit = source.read.queryParams.firstOrNull { it.name == "limit" }?.schema?.maximum?.toLong()
+        val replacesList = run.form.fields.any { it.path == listOf("items") }
+        val query = if (replacesList && limit != null) mapOf("limit" to "$limit") else emptyMap()
+        val first = api.call(source.read, run.bound.pathValues, query)
+        if (!replacesList || first !is ApiResult.Success) return first
+        val body = first.data.body as? JsonObject ?: return first
+        var page = AdminDisplay.page(body) ?: return first
+        val items = page.items.toMutableList()
+        var pages = 1
+        while (true) {
+            val cursor = page.nextCursor ?: break
+            if (pages++ >= MAX_PREFILL_PAGES) return ApiResult.Error(0, "list_too_long", "This list is too long to edit here.")
+            val next = api.call(source.read, run.bound.pathValues, query, cursor = cursor)
+            if (next !is ApiResult.Success) return next
+            page = AdminDisplay.page(next.data.body) ?: return ApiResult.Error(0, "list_incomplete", "The rest of the list couldn't be read.")
+            items += page.items
+        }
+        return ApiResult.Success(first.data.copy(body = JsonObject(body + ("items" to JsonArray(items)))))
+    }
 
     private fun markRecordsBelowChanged(runId: Long) {
         val stack = _state.value.stack
@@ -496,7 +540,7 @@ class AdminConsoleViewModel(
         val run = findRun(runId) ?: return
         val source = currentValuesOf(run.operation) ?: return
         jobs[runId] = viewModelScope.launch {
-            val result = api.call(source.read, run.bound.pathValues)
+            val result = readCurrent(source, run)
             updateRun(runId) { current ->
                 when (result) {
                     is ApiResult.Success -> {
@@ -505,9 +549,11 @@ class AdminConsoleViewModel(
                             // Some reads wrap the record (`{user: {...}}`); edit the inner one.
                             if (source.ofParent) record else unwrap(record, current.form)
                         } else null
+                        val values = if (fill != null) current.form.initialValues(fill) + current.presetQuery.mapKeys { "@query.${it.key}" } else current.values
                         current.copy(
                             phase = AdminRunPhase.Editing,
-                            values = if (fill != null) current.form.initialValues(fill) + current.presetQuery.mapKeys { "@query.${it.key}" } else current.values,
+                            values = values,
+                            loaded = values.takeIf { fill != null },
                             etag = tagOf(source, result.data),
                             stale = false,
                         )
@@ -533,6 +579,9 @@ class AdminConsoleViewModel(
     }
 
     private suspend fun fetchEtag(operation: AdminOperation, pathValues: Map<String, String>): String? {
+        _state.value.catalog?.versionRead(operation)?.let { read ->
+            return (api.call(read, pathValues) as? ApiResult.Success)?.data?.etag
+        }
         val source = currentValuesOf(operation) ?: return null
         return (api.call(source.read, pathValues) as? ApiResult.Success)?.data?.let { tagOf(source, it) }
     }
@@ -546,6 +595,7 @@ class AdminConsoleViewModel(
     private companion object {
         /** On a stale command refusal, the session's latest applied sequence. */
         const val LATEST_SEQUENCE_HEADER = "X-Silo-Latest-Sequence"
+        const val MAX_PREFILL_PAGES = 50
         val COMMAND_KEYS = setOf(AdminForm.COMMAND_ID_KEY, AdminForm.COMMAND_SEQUENCE_KEY)
     }
 

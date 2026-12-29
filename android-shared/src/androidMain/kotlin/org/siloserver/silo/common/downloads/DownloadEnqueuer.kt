@@ -11,6 +11,7 @@ import androidx.work.WorkManager
 import androidx.work.WorkQuery
 import org.siloserver.silo.common.i18n.LocaleFormat
 import org.siloserver.silo.common.player.PlaybackCapabilityDetector
+import org.siloserver.silo.common.player.video.forVideoSource
 import org.siloserver.silo.common.settings.PlayerSettingsStore
 import org.siloserver.silo.common.settings.dolbyVisionPolicySnapshot
 import org.siloserver.silo.model.download.DownloadQuality
@@ -442,6 +443,13 @@ class DownloadEnqueuer(
                     runCatching { detector.downloadCaps(dolbyVision = playerSettingsStore.dolbyVisionPolicySnapshot()) }
                         .onFailure { Log.w(TAG, "download caps probe failed", it) }
                         .getOrNull()
+                }?.let { caps ->
+                    // Fork: what the caps leave out can depend on the file. Unknown leaves them as they are.
+                    val version = fileId?.let { id ->
+                        (catalogRepository.getItemDetailForPrefetch(episodeId ?: contentId) as? ApiResult.Success)
+                            ?.data?.versions.orEmpty().firstOrNull { it.fileId == id }
+                    }
+                    if (version != null) caps.forVideoSource(version) else caps
                 }
             },
         )
