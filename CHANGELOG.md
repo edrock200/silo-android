@@ -6,6 +6,26 @@ button, live AI subtitles, and an admin console. Fork builds use the upstream pu
 APKs are on the
 [`apk-builds`](https://github.com/edrock200/silo-android/tree/apk-builds) branch.
 
+## 1.2.0-hevc (build 117) — 2026-12-29
+
+Based on upstream `main` at `10ae3b214` (public version 1.2.0, tester build
+`v1.2.0-beta.35`). Signed with the same key as build 46.
+
+### From upstream
+
+- TV: moving up on Home goes one row at a time, and a row returns to the card
+  you left (#1633).
+
+### Admin console
+
+Refreshed from silo-server `99a7e168`:
+
+- Libraries can check whether the server is able to watch a folder for changes
+  before a library uses it.
+- The hardware acceleration page lists the machine's graphics cards and
+  whether the server can use them.
+- "Watch Companion" is now called "Understory", as in Silo.
+
 ## 1.2.0-hevc (build 116) — 2026-12-28
 
 Same app as build 115 (upstream `main` at `3e549e2c1`, public version 1.2.0,
