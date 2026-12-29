@@ -8,6 +8,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
@@ -287,6 +288,56 @@ class TvSubtitleTransactionAdapterTest {
             listOf(downloaded, embedded),
             harness.persistence.persisted.map { it.identity },
         )
+    }
+
+    @Test
+    fun `an output change is replanned while a downloaded subtitle is on`() = runTest {
+        val harness = harness(backgroundScope)
+        val downloaded = SubtitleIdentity.Downloaded(312, media(trackId = "silo-downloaded-subtitle:312", codec = "webvtt"))
+        harness.adapter.select(downloaded)
+        runCurrent()
+        harness.adapter.reportMountedSelection(identity = downloaded, selected = true, snapshotKey = "mounted")
+        runCurrent()
+        assertTrue(harness.port.requests.isEmpty())
+        harness.adapter.updateOutputRouteGeneration(1L)
+        runCurrent()
+        assertEquals(1, harness.port.requests.size)
+        assertEquals(downloaded, harness.adapter.snapshot.pendingIdentity)
+    }
+
+    @Test
+    fun `leaving during a commit whose adoption fails still settles`() = runTest {
+        val harness = harness(backgroundScope, adoption = AdoptionControl(IllegalStateException("adoption")))
+        harness.port.suspendCommits = true
+        harness.adapter.select(sidecar(4))
+        runCurrent()
+        harness.port.completeStage(candidate("b", 4, sessionId = "s2"))
+        runCurrent()
+        var settled = false
+        backgroundScope.launch { harness.adapter.invalidateAndAwaitSettlement(); settled = true }
+        runCurrent()
+        harness.port.completeCommit("b")
+        runCurrent()
+        assertTrue(settled)
+    }
+
+    @Test
+    fun `a saved subtitle restored right after a deferred reset belongs to the new title`() = runTest {
+        val harness = harness(backgroundScope)
+        harness.port.suspendCommits = true
+        harness.adapter.select(sidecar(4))
+        runCurrent()
+        harness.port.completeStage(candidate("b", 4, sessionId = "s2"))
+        runCurrent()
+        harness.adapter.resetContent(
+            context(contentId = "content-2", mediaFileId = 22, sessionId = "s9"),
+            committedIdentity = SubtitleIdentity.Off,
+        )
+        harness.adapter.restoreFreshPreference(sidecar(6))
+        harness.port.completeCommit("b")
+        runCurrent()
+        assertEquals(sidecar(6), harness.adapter.snapshot.pendingIdentity)
+        assertEquals(listOf("content-1" to 4, "content-2" to 6), harness.port.requests.map { it.contentId to it.subtitleTrackIndex })
     }
 
     @Test

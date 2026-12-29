@@ -2012,6 +2012,44 @@ class TvPlayerViewModel(
      */
     private var autoSelectedSubtitleIdentity: SubtitleIdentity? = SubtitleIdentity.Off
 
+    /** Fork: [manualSubtitleSelectionApplied] and [autoSelectedSubtitleIdentity] from before a pick that has not committed. */
+    private var choiceBeforePick: Pair<Boolean, SubtitleIdentity?>? = null
+
+    /** Fork: track picks whose transaction has not started yet. */
+    private var picksOnTheirWay = 0
+
+    /**
+     * Fork: a pick that failed leaves what was playing before it, so it is
+     * no longer the viewer's subtitle, nor the audio the menu shows.
+     */
+    private fun undoFailedPicks(snapshot: TvSubtitleTransactionSnapshot) {
+        val state = _uiState.value
+        val wasBusy = state.subtitleApplying || state.pendingSubtitleIdentity != null || state.localSubtitleMountIdentity != null
+        val idle = !snapshot.subtitleApplying && snapshot.pendingIdentity == null && snapshot.localMountIdentity == null &&
+            snapshot.transition.pending == null && picksOnTheirWay == 0
+        if (!wasBusy || !idle) return
+        val before = choiceBeforePick
+        choiceBeforePick = null
+        if (snapshot.failureMessage == null) return
+        val write = stagedSubtitleWrite.get()
+        if (before != null && write != null && !write.identity.playsAs(snapshot.committedIdentity) &&
+            stagedSubtitleWrite.compareAndSet(write, null)
+        ) {
+            manualSubtitleSelectionApplied = before.first
+            autoSelectedSubtitleIdentity = before.second
+        }
+        val desired = desiredAudio
+        val planned = state.playbackPlan?.selectedTracks?.audioIndex
+        if (desired != null && desired.explicit && !state.desiredAudioConfirmed && planned != null &&
+            planned != desired.catalogOrdinal && _pendingLocalAudioSelection.value == null
+        ) {
+            audioSelectionWatchdog.reset()
+            desiredAudio = null
+            stagedAudioWrite.set(null)
+            _uiState.update { it.copy(desiredAudioOrdinal = null, desiredAudioConfirmed = false) }
+        }
+    }
+
     /** True from issuing an automatic selection until the adapter commits it. */
     private var autoSubtitleSelectionInFlight = false
     private val unpublishedSubtitleUi = mutableMapOf<String, UiState>()
@@ -2092,6 +2130,7 @@ class TvPlayerViewModel(
         },
         onSnapshotChanged = { snapshot ->
             if (snapshot.failureMessage != null) refuseMenuPickWhenIdle()
+            undoFailedPicks(snapshot)
             val localMountIdentity = snapshot.localMountIdentity
             // A switch shown ahead of its replan ended with nothing after it
             // (a newer pick that takes the replan path, or a failure): the
@@ -3289,7 +3328,7 @@ class TvPlayerViewModel(
         } else if (restoreUi && predecessor != null) {
             val identity = predecessor.committedSubtitleIdentity
             val restored = (returnedRoute as? VideoRouteReturn.Reopened)?.let { predecessor.onReopenedRoute(it) }
-                ?: predecessor
+                ?: predecessor.startingWhereItWas()
             _uiState.value = restored.copy(
                 transportMountNonce = nextTypedSubtitleMountNonce(identity),
             )
@@ -3331,7 +3370,7 @@ class TvPlayerViewModel(
         try {
             if (predecessor != null && _uiState.value.sessionId == sessionId) {
                 val identity = predecessor.state.committedSubtitleIdentity
-                _uiState.value = predecessor.state.copy(
+                _uiState.value = predecessor.state.startingWhereItWas().copy(
                     transportMountNonce = nextTypedSubtitleMountNonce(identity),
                 )
                 subtitleTransactions.resetContent(
@@ -3522,6 +3561,8 @@ class TvPlayerViewModel(
         segmentSkipController.reset()
         beginBufferingQualityLoad()
         manualSubtitleSelectionApplied = false
+        choiceBeforePick = null
+        picksOnTheirWay = 0
         launchSubtitleSelectionApplied = false
         // A replacement load (version switch, retry) decides Auto again for its
         // own file: an earlier automatic Off left text disabled, and only a new
@@ -6148,6 +6189,8 @@ class TvPlayerViewModel(
         qualityOverride = null
         qualityOverridePicked = null
         initialAudioTrackIndex = null
+        _pendingRemoteAudioIndex.value = null
+        _pendingRemoteSubtitleIndex.value = null
         pendingInitialSubtitleIndex = null
         pendingInitialSubtitleAutoResolved = false
         pendingInitialSubtitleAttempts = 0
@@ -6419,11 +6462,14 @@ class TvPlayerViewModel(
             ) != null
             if (switchesLocally) return
             playbackMutationFence.beginReplan()
+            picksOnTheirWay += 1
             launchSubtitleTransaction(state) {
+                picksOnTheirWay = (picksOnTheirWay - 1).coerceAtLeast(0)
                 subtitleTransactions.selectAudio(selected)
             }
         } else {
-            _pendingRemoteAudioIndex.value = index
+            // Kept only until the tracks are known; one they don't have isn't for a later title.
+            _pendingRemoteAudioIndex.value = index.takeIf { catalogAudioTracks(state).isEmpty() }
         }
     }
 
@@ -6439,7 +6485,7 @@ class TvPlayerViewModel(
             // The viewer's pick, as in this TV's own menu.
             selectSubtitleOption(identity)
         } else {
-            _pendingRemoteSubtitleIndex.value = index
+            _pendingRemoteSubtitleIndex.value = index.takeIf { state.subtitleTracks.isEmpty() }
         }
     }
 
@@ -7159,6 +7205,8 @@ class TvPlayerViewModel(
             qualityOverride = null
             qualityOverridePicked = null
             initialAudioTrackIndex = null
+            _pendingRemoteAudioIndex.value = null
+            _pendingRemoteSubtitleIndex.value = null
             pendingInitialSubtitleIndex = null
             pendingInitialSubtitleAutoResolved = false
             pendingInitialSubtitleAttempts = 0
@@ -7881,7 +7929,9 @@ class TvPlayerViewModel(
         // raised on commit via CommittedSubtitle.audioPreferenceSpecified, so a
         // request that fails or rolls back never becomes an episode preference.
         playbackMutationFence.beginReplan()
+        picksOnTheirWay += 1
         launchSubtitleTransaction(state) {
+            picksOnTheirWay = (picksOnTheirWay - 1).coerceAtLeast(0)
             subtitleTransactions.selectAudio(catalogOrdinal)
         }
     }
@@ -7889,6 +7939,7 @@ class TvPlayerViewModel(
     fun selectSubtitleOption(identity: SubtitleIdentity) {
         liveSubtitles.dismiss()
         pendingAuthoritativeSubtitleDownloadId = null
+        if (choiceBeforePick == null) choiceBeforePick = manualSubtitleSelectionApplied to autoSelectedSubtitleIdentity
         manualSubtitleSelectionApplied = true
         subtitleChoiceGeneration += 1
         // The viewer is choosing: drop the automatic marker so this commit
@@ -7896,8 +7947,11 @@ class TvPlayerViewModel(
         autoSelectedSubtitleIdentity = null
         autoSubtitleSelectionInFlight = false
         rememberSeriesSubtitleChoice(identity)
+        if (stagedSubtitleWrite.get() == null) choiceBeforePick = null
         playbackMutationFence.beginReplan()
+        picksOnTheirWay += 1
         launchSubtitleTransaction(_uiState.value) {
+            picksOnTheirWay = (picksOnTheirWay - 1).coerceAtLeast(0)
             subtitleTransactions.select(identity)
         }
     }
@@ -10121,6 +10175,15 @@ internal fun TvPlayerViewModel.UiState.restartReplacementIfCurrent(
 
 internal val TvPlayerViewModel.UiState.canSaveSubtitlePreference: Boolean
     get() = subtitleSelectionConfirmed && pendingSubtitleIdentity == null
+
+/**
+ * Fork: mounted again, this state goes on from its position. [TvPlayerViewModel.UiState.startPosition]
+ * is where its last mount began, which can be long before.
+ */
+internal fun TvPlayerViewModel.UiState.startingWhereItWas(): TvPlayerViewModel.UiState {
+    val timeline = playbackPlan?.timeline ?: return copy(startPosition = position)
+    return copy(startPosition = timeline.playerPositionForSource(position) ?: timeline.playerStartSeconds)
+}
 
 /** A rollback uses its predecessor's recorded source position, a live reopen the current one. */
 internal fun TvPlayerViewModel.UiState.onReopenedRoute(

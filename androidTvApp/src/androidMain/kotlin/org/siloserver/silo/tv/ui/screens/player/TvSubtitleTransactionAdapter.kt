@@ -816,6 +816,16 @@ internal class TvSubtitleTransactionAdapter(
         migrationRequired: Boolean = false,
     ) {
         val current = context ?: return
+        resetAfterSettlement?.let { (upcoming, _) ->
+            // Fork: the context is still the title before; this belongs to the one the reset brings.
+            pendingFreshRestoreAfterSettlement = DeferredFreshRestore(
+                identity = identity,
+                migrationRequired = migrationRequired,
+                contentId = upcoming.contentId,
+                mediaFileId = upcoming.mediaFileId,
+            )
+            return
+        }
         val priorState = transition
         // playsAs: a saved burn-in restores to its sidecar row, which the
         // server may be burning in again. Nothing is mounted for a burn-in.
@@ -935,6 +945,19 @@ internal class TvSubtitleTransactionAdapter(
         syncedUnchangedOutputRouteGeneration = null
         desiredOutputRouteGeneration = generation
         val identity = snapshot.pendingIdentity ?: transition.committed.identity
+        if (identity.isClientOwnedSubtitle() && context?.sessionId != null) {
+            // Fork: picking a subtitle the player owns asks the server for nothing, and
+            // the plan would stay the old output's. Naming the quality again asks.
+            val pending = transition.pending
+            mutate(
+                UpdateQualityPreference(
+                    qualityPreference = if (pending != null) pending.qualityPreference else transition.committed.qualityPreference,
+                    fromMenu = pending?.qualityFromMenu ?: transition.committed.qualityFromMenu,
+                ),
+                explicit = true,
+            )
+            return
+        }
         mutate(SelectSubtitle(identity), explicit = true)
     }
 
@@ -1712,7 +1735,10 @@ internal class TvSubtitleTransactionAdapter(
                             adoptionOutcome == AdoptionOutcome.Superseded -> finishSupersededAdoption(rollback)
                             else -> {
                                 commitInFlight = false
-                                finishFailedCommit(requested.generation, message)
+                                // Fork: a reset or exit may be waiting for this commit to end.
+                                if (!finishAwaitingCommitWithoutPublication()) {
+                                    finishFailedCommit(requested.generation, message)
+                                }
                             }
                         }
                         if (adoptionOutcome !is AdoptionOutcome.Failed) return
@@ -1960,6 +1986,8 @@ internal class TvSubtitleTransactionAdapter(
         resetAfterSettlement = null
         val discard = discardQueuedAfterSettlement
         discardQueuedAfterSettlement = false
+        val deferredRestore = pendingFreshRestoreAfterSettlement
+        pendingFreshRestoreAfterSettlement = null
         when {
             reset != null -> {
                 queuedMutations.clear()
@@ -1972,6 +2000,7 @@ internal class TvSubtitleTransactionAdapter(
             queuedMutations.isNotEmpty() -> applyQueuedMutations()
             else -> publish()
         }
+        deferredRestore?.let(::applyDeferredFreshRestore)
         finishSettlement(settlement, true)
         return true
     }
@@ -2252,7 +2281,17 @@ internal class TvSubtitleTransactionAdapter(
             return
         }
         if (!deferred.identity.playsAs(transition.committed.identity)) {
-            restoreFreshPreference(deferred.identity, deferred.migrationRequired)
+            // Fork: applied here, since mutate() would only queue it behind the settlement being drained.
+            val priorState = transition
+            subtitleIntentGeneration += 1
+            applySelection(deferred.identity)
+            transition.pending?.generation?.let { generation ->
+                pendingFreshRestore = PendingFreshRestore(
+                    generation = generation,
+                    identity = deferred.identity,
+                    priorState = priorState,
+                )
+            }
             return
         }
         if (transition.committed.identity is SubtitleIdentity.ServerBurnIn) {
