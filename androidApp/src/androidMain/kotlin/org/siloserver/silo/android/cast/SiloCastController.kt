@@ -1802,15 +1802,8 @@ class SiloCastController(
                     }
                     throw failure
                 }
-                val version = SiloCastProtocol.negotiatedVersion(message.hello.supportedVersions) ?: run {
-                    // Fork: another try would get the same answer, so say what is wrong instead.
-                    suppressReconnect = true
-                    val failure = SiloCastFailure(CommonR.string.cast_remote_error_updateBoth)
-                    negotiatedVersion.completeExceptionally(failure)
-                    _state.value.launch?.let { failLaunch(failure.text, it.id) }
-                    _state.update { if (it.connectedTarget == expected) it.copy(error = failure.text) else it }
-                    throw failure
-                }
+                val version = SiloCastProtocol.negotiatedVersion(message.hello.supportedVersions)
+                    ?: error("Remote Control protocol is not compatible.")
                 // Before the version: a launch waiting on it reads the features next.
                 tvFeatures = message.hello.features.orEmpty().toSet()
                 _state.update {
