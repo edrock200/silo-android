@@ -39,6 +39,7 @@ class SubtitleAiCreateV2Api(
     private val tokens: TokenManager,
     private val gate: ApiV2Gate,
     private val aiReads: SubtitleAiReadsV2Api? = null,
+    private val stored: SubtitleReadsV2Api? = null,
 ) {
     // Process-local fence, not an offline queue. A changed playhead/dialog must
     // not turn a lost creation receipt into a new request for the same source.
@@ -159,7 +160,15 @@ class SubtitleAiCreateV2Api(
     ): LostJob {
         val listed = reads.jobs(request.mediaFileId, owner)
         if (listed !is ApiResult.Success) return LostJob.Unknown
-        return lostJobFor(request, listed.data.jobs, since)?.let(LostJob::Found) ?: LostJob.None
+        val job = lostJobFor(request, listed.data.jobs, since) ?: return LostJob.None
+        // A finished job stays listed after its subtitle was deleted.
+        val result = job.resultSubtitleId
+        if (job.isTerminal && result != null && stored != null) {
+            val subtitles = stored.list(request.mediaFileId)
+            if (subtitles !is ApiResult.Success) return LostJob.Unknown
+            if (subtitles.data.subtitles.none { it.id == result }) return LostJob.None
+        }
+        return LostJob.Found(job)
     }
 
     internal companion object {
