@@ -10,7 +10,7 @@ APKs are on the
 
 Based on upstream `main` at `855514af7` (public version 1.2.0, tester build
 `v1.2.0-beta.35`). Signed with the same key as build 46. This build fixes what
-a second review found in the player, Cast, audiobook and settings code.
+a second review found in the player, audiobook and settings code.
 
 ### Phone
 
@@ -20,7 +20,6 @@ a second review found in the player, Cast, audiobook and settings code.
 - Audio picked while a subtitle change is loading is kept.
 - An error during a track change no longer ends the session being recovered.
 - Retry after an error plays instead of opening paused.
-- Casting to a TV with an incompatible version says so at once.
 - Commands from the server reach episodes that started while the phone was
   locked.
 
