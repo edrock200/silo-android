@@ -512,6 +512,54 @@ class MobileSubtitleTransactionAdapterTest {
     }
 
     @Test
+    fun `a recovery during a commit keeps the session it recovers`() = runTest {
+        for (session in listOf("s1", "s2")) {
+            val harness = harness(backgroundScope)
+            harness.port.suspendCommits = true
+            harness.adapter.select(sidecar(4))
+            runCurrent()
+            harness.port.completeStage(candidate("b", 4, sessionId = session))
+            runCurrent()
+            harness.adapter.invalidate(keepsSession = true)
+            harness.port.completeCommit("b")
+            runCurrent()
+            assertTrue(harness.committedPlaybacks.isEmpty())
+            assertEquals(listOf(session).filter { it != "s1" }, harness.port.abandoned, "another session is still stopped")
+        }
+    }
+
+    @Test
+    fun `audio switched on the player during a subtitle replan is kept`() = runTest {
+        val harness = harness(backgroundScope)
+        harness.adapter.select(sidecar(4))
+        runCurrent()
+        harness.adapter.commitLocallyAppliedAudio(5)
+        runCurrent()
+        harness.port.completeStage(candidate("old", 4, selectedAudioIndex = 2))
+        runCurrent()
+        assertEquals(listOf("old"), harness.port.discarded)
+        assertEquals(listOf(2, 5), harness.port.requests.map { it.audioTrackIndex })
+        harness.port.completeStage(candidate("new", 4, selectedAudioIndex = 5))
+        runCurrent()
+        assertEquals(sidecar(4), harness.adapter.snapshot.committedIdentity)
+        assertEquals(5, harness.adapter.snapshot.transition.committed.audioTrackIndex)
+    }
+
+    @Test
+    fun `audio switched on the player during an adoption is asked for afterwards`() = runTest {
+        val adoption = AdoptionControl(suspendAdoption = true)
+        val harness = harness(backgroundScope, adoption = adoption)
+        harness.adapter.select(sidecar(4))
+        runCurrent()
+        harness.port.completeStage(candidate("b", 4, selectedAudioIndex = 2))
+        runCurrent()
+        harness.adapter.commitLocallyAppliedAudio(5)
+        adoption.complete()
+        runCurrent()
+        assertEquals(listOf(2, 5), harness.port.requests.map { it.audioTrackIndex })
+    }
+
+    @Test
     fun `failed old commit after reset cannot poison next content commit`() = runTest {
         val harness = harness(backgroundScope)
         harness.port.suspendCommits = true
