@@ -356,15 +356,17 @@ class IptvRepositoryTest {
     fun anEpisodeWithTheProviderDownFailsInsteadOfThrowing(): Unit = runBlocking {
         val source = add(xtreamConfig())
         val episode = (repo.episodes(source.id, "s3001") as IptvResult.Ok).value.first().itemId
-        repo.refreshAndWait(source.id) // forgets the details
+        repo.refreshAndWait(source.id) // forgets the details, a moment after it returns
         server.failEverything = true
-        assertTrue(repo.vodStream(source.id, episode) is IptvResult.Failed)
+        withTimeout(5_000) { while (repo.vodStream(source.id, episode) !is IptvResult.Failed) delay(10) }
     }
 
     @Test
     fun aFavouriteKeepsTheChannelListAndAChangeToItDoesNot(): Unit = runBlocking {
         val source = add(m3uConfig())
-        val before = repo.shownChannels()
+        // The end of the refresh reaches the repository a moment after it returns, and rebuilds the list.
+        var before = repo.shownChannels()
+        withTimeout(5_000) { while (true) { delay(100); val now = repo.shownChannels(); if (now === before) break; before = now } }
         repo.toggleFavorite(before.first().ref)
         assertTrue(repo.shownChannels() === before)
         repo.setGroupHidden(source.id, IptvGroupKind.LIVE, "Sport", true)
