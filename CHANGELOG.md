@@ -6,6 +6,27 @@ button, live AI subtitles, and an admin console. Fork builds use the upstream pu
 APKs are on the
 [`apk-builds`](https://github.com/edrock200/silo-android/tree/apk-builds) branch.
 
+## 1.2.0-hevc (build 120) — 2026-12-30
+
+Based on upstream `main` at `52fe3b9fa` (public version 1.2.0, tester build
+`v1.2.0-beta.36`). Signed with the same key as build 46. Fork changes are
+carried over unchanged.
+
+### From upstream
+
+- TV: Home and other rows move without rebuilding their cards, and the large
+  artwork above them is prepared before the next card gets focus (#1634,
+  #1638, #1640, #1644).
+- TV: the keyboard's Next key moves from the username to the password (#1657).
+- TV: starting, stopping or cancelling a timed capture keeps focus (#1653).
+- TV: a request shows the step it is really on, as on the phone (#1655).
+- The sign-in field says that an email works too, and ignores spaces around it
+  (#1654).
+- The AI transcription allowance is refreshed after a failed job (#1656).
+- The sleep timer list checks no preset while the timer is off (#1648).
+- Phone: the device sign-in page has a back arrow (#1651), and the For You
+  load error is centred (#1652).
+
 ## 1.2.0-hevc (build 119) — 2026-12-29
 
 Based on upstream `main` at `855514af7` (public version 1.2.0, tester build
