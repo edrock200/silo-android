@@ -6,6 +6,25 @@ button, live AI subtitles, and an admin console. Fork builds use the upstream pu
 APKs are on the
 [`apk-builds`](https://github.com/edrock200/silo-android/tree/apk-builds) branch.
 
+## 1.2.0-hevc (build 121) — 2026-12-31
+
+Based on upstream `main` at `68c0de08d` (public version 1.2.0, tester build
+`v1.2.0-beta.36`). Signed with the same key as build 46. Fork changes are
+carried over unchanged.
+
+### Admin console (silo-server `beddc064`)
+
+- A scheduled channel has an "on air" page: the program playing now, when it
+  started and ends, and how many are watching.
+- A new schedule rule can replace the program on air right away. That ends the
+  playback of everyone watching it, so it only happens when a program is named.
+
+### From upstream
+
+- TV: a season's favorites are read together instead of one episode at a time
+  (#1635).
+- TV: All search no longer asks the server for a total it doesn't show (#1636).
+
 ## 1.2.0-hevc (build 120) — 2026-12-30
 
 Based on upstream `main` at `52fe3b9fa` (public version 1.2.0, tester build
