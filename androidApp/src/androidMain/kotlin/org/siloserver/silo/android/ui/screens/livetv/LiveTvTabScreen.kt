@@ -93,6 +93,7 @@ fun LiveTvTabScreen(
     var reorderFavorites by rememberSaveable { mutableStateOf(false) }
     var pinDialog by remember { mutableStateOf(false) }
     val bottom = LocalBottomChromeInset.current + 16.dp
+    val serverHasLiveTv by koinInject<org.siloserver.silo.livetv.LiveTvStore>().available.collectAsState()
 
     LaunchedEffect(viewModel) {
         viewModel.messages.collect { m ->
@@ -122,7 +123,7 @@ fun LiveTvTabScreen(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
-                    stringResource(CommonR.string.fork_iptv_phone_tabLabel),
+                    stringResource(if (serverHasLiveTv) CommonR.string.fork_iptv_tab else CommonR.string.fork_iptv_phone_tabLabel),
                     fontSize = 18.sp,
                     fontWeight = FontWeight.Bold,
                     color = SiloOnSurface,

@@ -40,6 +40,7 @@ import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.CalendarMonth
 import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.LiveTv
+import androidx.compose.material.icons.rounded.Tv
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
@@ -190,7 +191,7 @@ enum class Tab(
     ForYou(Route.Recommendations.route, CommonR.string.topBar_forYou, Icons.Rounded.AutoAwesome, 28.dp),
     Calendar(Route.Calendar.route, CommonR.string.topBar_calendar, Icons.Rounded.CalendarMonth, 28.dp),
     LiveTv(Route.LiveTv.route, CommonR.string.tv_title, Icons.Rounded.LiveTv, 28.dp),
-    Iptv(org.siloserver.silo.common.iptv.IptvRoutes.LIVE_TV, CommonR.string.fork_iptv_phone_tabLabel, Icons.Rounded.LiveTv, 28.dp), // fork: IPTV
+    Iptv(org.siloserver.silo.common.iptv.IptvRoutes.LIVE_TV, CommonR.string.fork_iptv_phone_tabLabel, Icons.Rounded.Tv, 28.dp), // fork: IPTV
     Downloads(Route.Downloads.route, CommonR.string.tab_downloads, Icons.Rounded.DownloadForOffline, 28.dp),
 }
 
@@ -251,6 +252,7 @@ private val BarTopMargin = 8.dp
 internal val BarExpandedMaxWidth = 380.dp
 // A sixth tab keeps the others at their usual width.
 private val BarSixTabsMaxWidth = 456.dp
+private val BarSevenTabsMaxWidth = 532.dp // fork: IPTV
 private val ExpandedWindowBreakpoint = 600.dp
 private val MinimizedSize = 48.dp
 private val MinimizedMargin = 28.dp
@@ -346,7 +348,11 @@ fun SiloBottomNavBar(
         val presence = { presenceAnimation.value.coerceIn(0f, 1f) }
         val shownAccessory = accessory ?: lastAccessory[0]?.takeIf { presenceAnimation.value > 0.001f }
 
-        val barWidth = (maxWidth - BarMargin * 2).coerceAtMost(if (tabs.size > 5) BarSixTabsMaxWidth else BarExpandedMaxWidth)
+        val barWidth = (maxWidth - BarMargin * 2).coerceAtMost(when {
+                tabs.size > 6 -> BarSevenTabsMaxWidth // fork: IPTV beside Live TV
+                tabs.size > 5 -> BarSixTabsMaxWidth
+                else -> BarExpandedMaxWidth
+            })
         val inlineWidth = maxWidth - MinimizedMargin * 2 - MinimizedSize - InlineAccessoryGap
 
         Layout(
@@ -761,6 +767,7 @@ private fun TabItems(
                 val isCurrent = tab == currentTab
                 TabItem(
                     tab = tab,
+                    besideLiveTv = Tab.LiveTv in tabs,
                     selected = isCurrent,
                     progress = progress,
                     interactive = isCurrent || !minimized,
@@ -787,6 +794,8 @@ private fun TabItems(
 @Composable
 private fun TabItem(
     tab: Tab,
+    /** Fork: the server's Live TV has a tab too. The IPTV tab is then named "IPTV", not "Live TV". */
+    besideLiveTv: Boolean,
     selected: Boolean,
     progress: State<Float>,
     /** False for the other tabs while minimized: they are fading out under
@@ -797,7 +806,9 @@ private fun TabItem(
     onClick: () -> Unit,
 ) {
     val tint = if (selected) SelectedTint else Color.White
-    val label = stringResource(tab.labelRes)
+    val label = stringResource(
+        if (tab == Tab.Iptv && besideLiveTv) CommonR.string.fork_iptv_tab else tab.labelRes, // fork: IPTV
+    )
     // selectable (not clickable) so TalkBack announces which tab is active —
     // the pill alone is not perceivable. Minimized, the control also exposes
     // the standard Expand action, so TalkBack reports it as collapsed and

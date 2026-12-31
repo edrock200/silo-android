@@ -5,7 +5,14 @@ description: How the fork's device-side IPTV (Live TV) works in the Silo phone a
 
 # IPTV (Live TV) in the Silo fork
 
-Silo's server has no Live TV. This fork adds IPTV the way Plezilo (edrock200/plezo) does: the app reads the
+Since upstream #1598 (2026-12-31) Silo's server can have Live TV of its own, with its own tab, guide and player
+(`shared/.../silo/livetv`, `common.livetv`, `LiveTv*`/`TvLiveTv*` screens, `silo://live`). It is separate from this:
+it shows only when the server offers it (`LiveTvStore.available`), and this feature's tab is then named "IPTV"
+(`fork_iptv_tab`) instead of "Live TV". On the phone `Tab.LiveTv` is the server's and `Tab.Iptv` is ours; on TV
+`TvTopMenuFocus.Iptv` and `TvRootDestination.LiveTv` are ours. Both sides have files in the `ui/screens/livetv` packages; name new fork
+files and top-level names `Iptv…`/`TvIptv…`.
+
+This fork adds IPTV the way Plezilo (edrock200/plezo) does: the app reads the
 user's playlist and guide itself, stores them in its own database and plays the provider's streams directly.
 Nothing goes to the Silo server.
 

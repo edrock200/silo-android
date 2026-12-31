@@ -3099,6 +3099,7 @@ fun AppNavigation(
             Route.Downloads.route,
             Route.Calendar.route,
             Route.LiveTv.route,
+            org.siloserver.silo.common.iptv.IptvRoutes.LIVE_TV, // fork: IPTV
             Route.SiloCastRemote.route,
             Route.Player.ROUTE,
         )
@@ -3124,6 +3125,7 @@ fun AppNavigation(
                 Route.Downloads.route,
                 Route.Calendar.route,
                 Route.LiveTv.route,
+                org.siloserver.silo.common.iptv.IptvRoutes.LIVE_TV, // fork: IPTV
             )
             // The full Live player covers the tab bar.
             val tabBarShown = currentRoute in tabRoutes && livePlayback.collectAsState().value?.fillsScreen != true
