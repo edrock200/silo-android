@@ -163,6 +163,9 @@ fun ReportBottomNavPageTop(state: ScrollableState) {
 /** Taps on the tab already on screen; the page answers them with [OnTabReselected]. */
 val LocalTabReselections = staticCompositionLocalOf<Flow<Unit>> { emptyFlow() }
 
+/** Fork: whether the server has Live TV of its own. The IPTV tab is then named "IPTV", not "Live TV". */
+val LocalServerHasLiveTv = compositionLocalOf { false }
+
 /** Runs [scrollToTop] each time the viewer taps the tab they are already on. */
 @Composable
 fun OnTabReselected(scrollToTop: suspend () -> Unit) {
@@ -794,7 +797,9 @@ private fun TabItem(
     onClick: () -> Unit,
 ) {
     val tint = if (selected) SelectedTint else Color.White
-    val label = stringResource(tab.labelRes)
+    val label = stringResource(
+        if (tab == Tab.LiveTv && LocalServerHasLiveTv.current) CommonR.string.fork_iptv_tab else tab.labelRes, // fork: IPTV
+    )
     // selectable (not clickable) so TalkBack announces which tab is active —
     // the pill alone is not perceivable. Minimized, the control also exposes
     // the standard Expand action, so TalkBack reports it as collapsed and

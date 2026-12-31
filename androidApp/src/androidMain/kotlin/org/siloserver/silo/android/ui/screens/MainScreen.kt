@@ -554,24 +554,28 @@ fun MainScreen(
                 // tabViewBottomAccessory placement) and moves inline beside the
                 // minimized control; the Scaffold pads tab content past the whole
                 // chrome.
-                SiloBottomNavBar(
-                    currentTab = currentTab,
-                    hazeState = hazeState,
-                    minimizedToCurrentTab = bottomNavMinimized,
-                    onTabSelected = { tab ->
-                        if (tab != currentTab) {
-                            switchTab(tab.route)
-                        } else if (bottomNavMinimized) {
-                            // The minimized control only expands the capsule;
-                            // the page keeps its scroll position.
-                            expandBottomNav()
-                        } else {
-                            tabReselections.tryEmit(Unit)
-                        }
-                    },
-                    tabs = visibleTabs,
-                    accessory = bottomNavAccessory,
-                )
+                androidx.compose.runtime.CompositionLocalProvider(
+                    org.siloserver.silo.android.ui.navigation.LocalServerHasLiveTv provides liveTvAvailable, // fork: IPTV
+                ) {
+                    SiloBottomNavBar(
+                        currentTab = currentTab,
+                        hazeState = hazeState,
+                        minimizedToCurrentTab = bottomNavMinimized,
+                        onTabSelected = { tab ->
+                            if (tab != currentTab) {
+                                switchTab(tab.route)
+                            } else if (bottomNavMinimized) {
+                                // The minimized control only expands the capsule;
+                                // the page keeps its scroll position.
+                                expandBottomNav()
+                            } else {
+                                tabReselections.tryEmit(Unit)
+                            }
+                        },
+                        tabs = visibleTabs,
+                        accessory = bottomNavAccessory,
+                    )
+                }
             }
         },
         contentWindowInsets = WindowInsets(0, 0, 0, 0),

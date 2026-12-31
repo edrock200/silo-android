@@ -6,6 +6,33 @@ button, live AI subtitles, and an admin console. Fork builds use the upstream pu
 APKs are on the
 [`apk-builds`](https://github.com/edrock200/silo-android/tree/apk-builds) branch.
 
+## 1.2.0-hevc (build 122) — 2026-12-31
+
+Based on upstream `main` at `2990e41cb` (public version 1.2.0, tester build
+`v1.2.0-beta.36`). Signed with the same key as build 46.
+
+### Live TV
+
+- Silo servers can now offer Live TV of their own: a Live TV tab on TV, a
+  button on the phone's Home, On Now rows, a full guide and a channel player
+  (upstream #1598, #1608, #1693). Servers without it show nothing new.
+- Your own IPTV sources are unchanged and stay on the device. When the server
+  has Live TV too, their tab is named "IPTV" so the two can be told apart.
+
+### From upstream
+
+- TV: keep the watch state the server has when a change fails (#1677), pages
+  open at their top (#1661), rows keep still when focus moves (#1670), and
+  Search, dialogs and the offline notice no longer overlap (#1658, #1660,
+  #1662).
+- Trailers open in SmartTube and other YouTube apps (#1663).
+- Playback goes on when headphones and speaker swap (#1676), and starting over
+  keeps the tracks you picked (#1679).
+- Phone: Watchlist, Favorites, History and Calendar load again when the server
+  is back (#1665).
+- The calendar follows a time zone change (#1669), and badge text is easier to
+  read (#1672, #1673).
+
 ## 1.2.0-hevc (build 121) — 2026-12-31
 
 Based on upstream `main` at `68c0de08d` (public version 1.2.0, tester build
