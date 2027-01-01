@@ -278,23 +278,26 @@ class TvChannelPlayerViewModelTest {
             )
             rest { players.singleOrNull()?.uiState?.value?.sessionId != null }
 
+            // Fork: the rig's own player may have got a session before it was cancelled, so count from here.
+            val first = players.single().uiState.value.sessionId!!.removePrefix("session-").toInt()
+            fun requests() = rig.requests.filter { it != "stop session-${first - 1}" }
             rig.requests.clear()
             program = "second"
             rest { players.size == 2 && players.last().uiState.value.run { sessionId != null || error != null } }
 
             val next = players.last().uiState.value
             assertEquals(null, next.error)
-            assertEquals("session-2", next.sessionId)
-            assertEquals(listOf("stop session-1", "start session-2"), rig.requests)
+            assertEquals("session-${first + 1}", next.sessionId)
+            assertEquals(listOf("stop session-$first", "start session-${first + 1}"), requests())
 
             // Nothing is on for a while: the player goes, and the next program finds the way free.
             rig.requests.clear()
             program = null
-            rest { rig.requests.isNotEmpty() }
+            rest { requests().isNotEmpty() }
             program = "third"
             rest { players.size == 3 && players.last().uiState.value.run { sessionId != null || error != null } }
             assertEquals(null, players.last().uiState.value.error)
-            assertEquals(listOf("stop session-2", "start session-3"), rig.requests)
+            assertEquals(listOf("stop session-${first + 1}", "start session-${first + 2}"), requests())
         } finally {
             stores.release()
             app.pause().stop().destroy()
