@@ -6,6 +6,37 @@ button, live AI subtitles, and an admin console. Fork builds use the upstream pu
 APKs are on the
 [`apk-builds`](https://github.com/edrock200/silo-android/tree/apk-builds) branch.
 
+## 1.2.0-hevc (build 123) — 2027-01-01
+
+Based on upstream `main` at `35857448e` (public version 1.2.0, tester build
+`v1.2.0-beta.38`). Signed with the same key as build 46.
+
+### Live TV
+
+- Phone: the server's Live TV has its own tab. With five tabs on the bar,
+  Calendar moves to the profile menu; tablets keep both (upstream #1708). Your
+  own sources keep their tab, named "IPTV" next to it, with its own icon.
+- The guide goes back to its top and to now with one button (#1696).
+
+### Playback and subtitles
+
+- TV: films, episodes and channels share one simpler set of player controls
+  (#1681).
+- A fallback subtitle language can be set (#1624), choosing Always on asks for
+  a language (#1629), and subtitles no longer start in a language nobody chose
+  (#1628).
+- The phone's session ends once Chromecast plays (#1684).
+
+### Fixed
+
+- TV: a finished season finale shows as watched (#1671), Calendar keeps its
+  focus (#1702), and detail pages follow the system text size (#1659).
+- Downloads load after a profile switch (#1709), and a profile asks for its PIN
+  before Require PIN is saved (#1700).
+- Error messages no longer show the server's address (#1686, #1689).
+- Uploaded subtitles are labelled as uploads on TV (#1685), and a title's only
+  edition is named (#1704).
+
 ## 1.2.0-hevc (build 122) — 2026-12-31
 
 Based on upstream `main` at `2990e41cb` (public version 1.2.0, tester build
