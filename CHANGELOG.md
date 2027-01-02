@@ -6,6 +6,20 @@ button, live AI subtitles, and an admin console. Fork builds use the upstream pu
 APKs are on the
 [`apk-builds`](https://github.com/edrock200/silo-android/tree/apk-builds) branch.
 
+## 1.2.0-hevc (build 125) — 2027-01-02
+
+Based on upstream `main` at `ab23e7540` (public version 1.2.0, tester build
+`v1.2.0-beta.38`), as build 124. Signed with the same key as build 46. Only the
+admin console changes.
+
+### Admin console (silo-server `952ecf94`)
+
+- A new library can be created switched off: it stays hidden and isn't scanned
+  until it is enabled.
+- A new library can have its descriptions translated when the providers don't
+  have the language.
+- Left at "Not set", neither is sent, so older servers still accept the form.
+
 ## 1.2.0-hevc (build 124) — 2027-01-02
 
 Based on upstream `main` at `ab23e7540` (public version 1.2.0, tester build
