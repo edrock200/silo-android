@@ -125,6 +125,7 @@ class AdminOperation(
             "channel-ids", "channel-numbers", "schedule-rule-preview" -> "tv/channels"
             "live", "jobs" -> "tv/streams"
             "home-rows" -> "tv/settings"
+            "collection-order" -> "tv/collections"
             else -> "tv/$area"
         }
         else -> first
