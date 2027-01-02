@@ -6,6 +6,23 @@ button, live AI subtitles, and an admin console. Fork builds use the upstream pu
 APKs are on the
 [`apk-builds`](https://github.com/edrock200/silo-android/tree/apk-builds) branch.
 
+## 1.2.0-hevc (build 124) — 2027-01-02
+
+Based on upstream `main` at `ab23e7540` (public version 1.2.0, tester build
+`v1.2.0-beta.38`). Signed with the same key as build 46. Fork changes are
+carried over unchanged.
+
+### TV
+
+- New setting Surround Passthrough (Settings → Playback → Advanced) for sound
+  systems that claim a format they can't play, such as DTS-HD movies without
+  sound: Automatic (as before), DTS Core Only, Dolby Only or Off (upstream
+  #1407). It applies to Silo's own player, not to your IPTV sources.
+
+### Admin console (silo-server `406e1632`)
+
+- The order of all TV channel collections can be changed together.
+
 ## 1.2.0-hevc (build 123) — 2027-01-01
 
 Based on upstream `main` at `35857448e` (public version 1.2.0, tester build
